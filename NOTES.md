@@ -26,3 +26,15 @@ Index: `~/apps/README.md`. General lessons: `~/apps/LESSONS-ANDROID.md`.
 
 ## Decisions still open
 - Final name + applicationId. GPX body vs JSON (recommended GPX). One URL/token or two. Whether partial workouts show in gym cardio or only on the Posizione map.
+
+## Decisions 2026-12-15 (discussion, nothing built yet beyond step 1)
+- Name: **Track & Share** (repo/applicationId still `waymark-track` / `app.waymark.track` until renamed; renaming = reinstall, `&` must be `&amp;` in strings.xml). Check for name clashes before publishing.
+- Upload body = GPX (local GPX file is always kept on the phone; only the server-side file sync becomes unnecessary).
+- Two independent settings sections: **Live** (URL, token, on/off, interval 1 or 2 min fixed, partial switch) and **Workout upload** (URL, token, on/off). Same URL in both is allowed; every request carries `kind=live|workout` + track id. Token as `Authorization: Bearer`. Live payload = fixed JSON (position, time, accuracy, altitude, speed, bearing, battery, activity, track id). The server's format/tokens are the user's business; document the request format in this file when built. Open: keep live format compatible with what Posizione accepts from Ping/OsmAnd, or new JSON (check Ping's sender first).
+- **Partial switch** ("Also build a partial workout online", default off, greyed unless Workout upload is on): off = pings are position-only (no track id); on = pings carry the track id and the final upload replaces the partial.
+- **Sharing model**: shares only during a workout by default. Settings: "Share automatically with every workout" (default off), "Keep sharing N min after the workout ends" (default 10, only with auto-share), default duration for the on-demand button.
+- **Map-screen icon**, always visible once a live URL is set: grey = not sharing → tap = popup Start (during this workout, 10 min, 30 min, 1 h, 2 h, until I stop; default from settings); green + time left = sharing → Stop / add time; amber = last send failed (tap shows "last sent hh:mm"). Hidden (or setup shortcut) if no live URL.
+- Sharing is its own session separate from recording (own GPS request at the chosen interval, stop time persisted on the phone, survives kill/reboot, never runs forever), with a persistent notification "Sharing until hh:mm" + Stop button. Started only by the user or by a recording they start, app in foreground, so no background-location permission expected (verify). After the workout ends pings continue without track id.
+- Activity chip: changeable any time during the recording (see plan #2).
+- Smallest on-demand duration 10 min.
+- Open: exact meaning of "a stop is a stop" for the post-workout tail (see chat 2026-12-15): stopping the sharing must end it at once; whether stopping the recording cancels the tail is to be confirmed.
