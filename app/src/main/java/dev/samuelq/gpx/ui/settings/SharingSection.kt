@@ -13,9 +13,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,18 +61,12 @@ internal fun SharingSection(viewModel: SettingsViewModel) {
         ),
         onClick = { editing = Field.Token },
     )
-    Setting(stringResource(R.string.settings_live_interval)) {
-        val choices = listOf(1 to R.string.settings_live_interval_1, 2 to R.string.settings_live_interval_2)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            choices.forEachIndexed { index, (minutes, label) ->
-                SegmentedButton(
-                    selected = settings.intervalMinutes == minutes,
-                    onClick = { viewModel.setLiveInterval(minutes) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = choices.size),
-                ) { Text(stringResource(label)) }
-            }
-        }
-    }
+    ChoiceRow(
+        title = stringResource(R.string.settings_live_interval),
+        value = intervalLabel(settings.intervalMinutes),
+        choices = SharingSettings.INTERVAL_CHOICES.map { it to intervalLabel(it) },
+        onPick = viewModel::setLiveInterval,
+    )
     SwitchRow(
         title = stringResource(R.string.settings_live_auto),
         explanation = stringResource(R.string.settings_live_auto_explanation),
@@ -125,6 +116,13 @@ private fun tailLabel(minutes: Int): String = if (minutes == 0) {
     stringResource(R.string.settings_live_tail_none)
 } else {
     stringResource(R.string.share_option_min, minutes)
+}
+
+@Composable
+private fun intervalLabel(minutes: Int): String = when (minutes) {
+    1 -> stringResource(R.string.settings_live_interval_1)
+    60 -> stringResource(R.string.share_option_hour)
+    else -> stringResource(R.string.share_option_min, minutes)
 }
 
 @Composable

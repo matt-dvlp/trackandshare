@@ -1,6 +1,7 @@
 package dev.samuelq.gpx.data.share
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -43,5 +44,15 @@ class SharingSettingsTest {
         val settings = upload.copy(partialOwnUrl = true, partialUrl = "https://x/partial")
         assertFalse(settings.partialViaSharing)
         assertFalse(settings.partialSeparate)
+    }
+
+    @Test
+    fun `an interval is one of the choices, the nearest for anything else`() {
+        for (minutes in SharingSettings.INTERVAL_CHOICES) assertEquals(minutes, SharingSettings.intervalChoice(minutes))
+        // 2 was a choice before: it goes to the shorter neighbour.
+        assertEquals(1, SharingSettings.intervalChoice(2))
+        assertEquals(5, SharingSettings.intervalChoice(4))
+        assertEquals(60, SharingSettings.intervalChoice(500))
+        assertEquals(1, SharingSettings.intervalChoice(0))
     }
 }

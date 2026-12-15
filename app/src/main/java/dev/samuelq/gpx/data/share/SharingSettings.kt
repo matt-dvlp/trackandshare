@@ -3,6 +3,7 @@ package dev.samuelq.gpx.data.share
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -61,6 +62,12 @@ data class SharingSettings(
 
     companion object {
         const val DEFAULT_INTERVAL_MINUTES = 1
+
+        /** How often a position is sent, in minutes. */
+        val INTERVAL_CHOICES = listOf(1, 5, 15, 30, 60)
+
+        /** The choice nearest [minutes] (the shorter on a tie), so a value an older version stored (2) lands on one. */
+        fun intervalChoice(minutes: Int): Int = INTERVAL_CHOICES.minBy { abs(it - minutes) }
         const val DEFAULT_TAIL_MINUTES = 10
         val TAIL_CHOICES = listOf(0, 5, 10, 20, 30, 60)
 
@@ -124,7 +131,7 @@ class SharingSettingsRepository(context: Context) {
         putInt(KEY_UPLOAD_VERSION, prefs.getInt(KEY_UPLOAD_VERSION, 0) + 1)
     }
 
-    fun setIntervalMinutes(minutes: Int) = update { putInt(KEY_INTERVAL, minutes.coerceIn(1, 2)) }
+    fun setIntervalMinutes(minutes: Int) = update { putInt(KEY_INTERVAL, SharingSettings.intervalChoice(minutes)) }
 
     fun setShareWithEveryWorkout(on: Boolean) = update { putBoolean(KEY_AUTO, on) }
 
@@ -141,7 +148,9 @@ class SharingSettingsRepository(context: Context) {
         liveEnabled = prefs.getBoolean(KEY_LIVE_ENABLED, false),
         liveUrl = prefs.getString(KEY_LIVE_URL, null).orEmpty(),
         hasLiveToken = secrets.getString(KEY_LIVE_TOKEN, null).isNullOrBlank().not(),
-        intervalMinutes = prefs.getInt(KEY_INTERVAL, SharingSettings.DEFAULT_INTERVAL_MINUTES).coerceIn(1, 2),
+        intervalMinutes = SharingSettings.intervalChoice(
+            prefs.getInt(KEY_INTERVAL, SharingSettings.DEFAULT_INTERVAL_MINUTES),
+        ),
         shareWithEveryWorkout = prefs.getBoolean(KEY_AUTO, false),
         tailMinutes = prefs.getInt(KEY_TAIL, SharingSettings.DEFAULT_TAIL_MINUTES).coerceAtLeast(0),
         defaultOption = prefs.getString(KEY_DEFAULT_OPTION, null)
