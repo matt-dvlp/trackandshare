@@ -70,7 +70,7 @@ android {
 
     defaultConfig {
         // Own id so it installs next to the upstream app; the code namespace stays dev.samuelq.gpx.
-        applicationId = "app.waymark.track"
+        applicationId = "app.trackandshare"
         minSdk = libs.versions.minSdk.get().toInt()
         // AGP 9 defaults this to compileSdk; pinned so a compileSdk bump can't change behaviour.
         targetSdk = libs.versions.targetSdk.get().toInt()
@@ -83,13 +83,13 @@ android {
 
     // Signing material comes only from CI secrets, never from the repo.
     signingConfigs {
-        val keystorePath = System.getenv("WM_KEYSTORE")
+        val keystorePath = System.getenv("TS_KEYSTORE")
         if (keystorePath != null) {
             create("ci") {
                 storeFile = file(keystorePath)
-                storePassword = System.getenv("WM_STORE_PASS")
-                keyAlias = System.getenv("WM_KEY_ALIAS")
-                keyPassword = System.getenv("WM_STORE_PASS")
+                storePassword = System.getenv("TS_STORE_PASS")
+                keyAlias = System.getenv("TS_KEY_ALIAS")
+                keyPassword = System.getenv("TS_STORE_PASS")
             }
         }
     }

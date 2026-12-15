@@ -1,18 +1,18 @@
-# Waymark Track: notes
+# Track & Share: notes
 
 Fork of Samq64/OfflineGPX (GPL-3.0). Goal: offline GPX recorder + map track-following (upstream) plus, optional and off by default:
 live location sharing to an endpoint, end-of-workout upload of the whole GPX to a second endpoint, and a quick activity chip
-that can be changed during the recording. Working name "Waymark Track" (placeholder, may change; applicationId too before any public release).
+that can be changed during the recording. Name **Track & Share**; repo/folder/id all `trackandshare` (renamed 2026-12-15 before any install).
 Index: `~/apps/README.md`. General lessons: `~/apps/LESSONS-ANDROID.md`.
 
 ## Where / how
-- Clone: `~/apps/waymark-track`, branch `master`. `origin` = matt-dvlp/waymark-track, `upstream` = Samq64/OfflineGPX (pull upstream changes with `git fetch upstream && git merge upstream/master`).
-- applicationId `app.waymark.track` (installs next to upstream `dev.samuelq.gpx`). Code namespace stays `dev.samuelq.gpx` on purpose (easier upstream merges). All `packageName` uses in code are consistent with that.
-- CI: `.github/workflows/build-apk.yml` runs unit tests, then signed minified release APK, publishes release `waymark-track-latest`:
-  https://github.com/matt-dvlp/waymark-track/releases/download/waymark-track-latest/waymark-track.apk
+- Clone: `~/apps/trackandshare`, branch `master`. `origin` = matt-dvlp/trackandshare, `upstream` = Samq64/OfflineGPX (pull upstream changes with `git fetch upstream && git merge upstream/master`).
+- applicationId `app.trackandshare` (installs next to upstream `dev.samuelq.gpx`). Code namespace stays `dev.samuelq.gpx` on purpose (easier upstream merges). All `packageName` uses in code are consistent with that.
+- CI: `.github/workflows/build-apk.yml` runs unit tests, then signed minified release APK, publishes release `trackandshare-latest`:
+  https://github.com/matt-dvlp/trackandshare/releases/download/trackandshare-latest/trackandshare.apk
 - versionCode = 100 + GITHUB_RUN_NUMBER; versionName 0.4.0-wm.
-- Signing: own PKCS12 key (alias `waymark`). Secrets on the repo: WM_KEYSTORE_B64, WM_STORE_PASS, WM_KEY_ALIAS.
-  Local copy in `.signing/` (gitignored; back it up off-server, losing it means uninstall to update). Cert SHA-256 D7:F9:EF:7A:CA:81:48:3A:95:15:F1:B4:1C:96:A3:63:7E:A9:A5:7B:6F:3B:29:8B:44:F1:36:88:56:6B:BB:AD.
+- Signing: own PKCS12 key (alias `trackandshare`, regenerated at the rename). Secrets on the repo: TS_KEYSTORE_B64, TS_STORE_PASS, TS_KEY_ALIAS.
+  Local copy in `.signing/` (gitignored; back it up off-server, losing it means uninstall to update). Cert SHA-256 31:ED:5D:C5:F3:08:10:FE:5B:8B:C9:60:3D:C8:E7:C6:25:4C:A7:CC:22:AF:26:F6:F4:D7:AF:A6:E6:2E:0C:73.
 - No Gradle here: compile only in CI.
 
 ## Plan (agreed 2026-12-15)
@@ -28,7 +28,7 @@ Index: `~/apps/README.md`. General lessons: `~/apps/LESSONS-ANDROID.md`.
 - Final name + applicationId. GPX body vs JSON (recommended GPX). One URL/token or two. Whether partial workouts show in gym cardio or only on the Posizione map.
 
 ## Decisions 2026-12-15 (discussion, nothing built yet beyond step 1)
-- Name: **Track & Share** (repo/applicationId still `waymark-track` / `app.waymark.track` until renamed; renaming = reinstall, `&` must be `&amp;` in strings.xml). Check for name clashes before publishing.
+- Name: **Track & Share** (`&` is `&amp;` in strings.xml). Check for name clashes before publishing.
 - Upload body = GPX (local GPX file is always kept on the phone; only the server-side file sync becomes unnecessary).
 - Two independent settings sections: **Live** (URL, token, on/off, interval 1 or 2 min fixed, partial switch) and **Workout upload** (URL, token, on/off). Same URL in both is allowed; every request carries `kind=live|workout` + track id. Token as `Authorization: Bearer`. Live payload = fixed JSON (position, time, accuracy, altitude, speed, bearing, battery, activity, track id). The server's format/tokens are the user's business; document the request format in this file when built. Open: keep live format compatible with what Posizione accepts from Ping/OsmAnd, or new JSON (check Ping's sender first).
 - **Partial switch** ("Also build a partial workout online", default off, greyed unless Workout upload is on): off = pings are position-only (no track id); on = pings carry the track id and the final upload replaces the partial.

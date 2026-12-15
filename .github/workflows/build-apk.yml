@@ -1,4 +1,4 @@
-name: Build Waymark Track APK
+name: Build Track & Share APK
 
 on:
   push:
@@ -29,18 +29,18 @@ jobs:
 
       - name: Decode signing key
         env:
-          WM_KEYSTORE_B64: ${{ secrets.WM_KEYSTORE_B64 }}
+          TS_KEYSTORE_B64: ${{ secrets.TS_KEYSTORE_B64 }}
         run: |
-          echo "$WM_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/waymark-track.p12"
-          echo "WM_KEYSTORE=$RUNNER_TEMP/waymark-track.p12" >> "$GITHUB_ENV"
+          echo "$TS_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/trackandshare.p12"
+          echo "TS_KEYSTORE=$RUNNER_TEMP/trackandshare.p12" >> "$GITHUB_ENV"
 
       - name: Unit tests
         run: ./gradlew --no-daemon test
 
       - name: Build release APK (minified, signed)
         env:
-          WM_STORE_PASS: ${{ secrets.WM_STORE_PASS }}
-          WM_KEY_ALIAS: ${{ secrets.WM_KEY_ALIAS }}
+          TS_STORE_PASS: ${{ secrets.TS_STORE_PASS }}
+          TS_KEY_ALIAS: ${{ secrets.TS_KEY_ALIAS }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Verify signature
@@ -49,15 +49,15 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs "$APK" | tee cert.txt
           grep -q "SHA-256" cert.txt
-          cp "$APK" waymark-track.apk
+          cp "$APK" trackandshare.apk
 
-      - name: Publish release waymark-track-latest
+      - name: Publish release trackandshare-latest
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           SHA7=$(echo "$GITHUB_SHA" | cut -c1-7)
-          gh release delete waymark-track-latest --cleanup-tag --yes || true
-          gh release create waymark-track-latest waymark-track.apk \
+          gh release delete trackandshare-latest --cleanup-tag --yes || true
+          gh release create trackandshare-latest trackandshare.apk \
             --prerelease --target "$GITHUB_SHA" \
-            --title "Waymark Track latest ($SHA7)" \
-            --notes "Build $SHA7 (run $GITHUB_RUN_NUMBER). Direct link: https://github.com/${{ github.repository }}/releases/download/waymark-track-latest/waymark-track.apk"
+            --title "Track & Share latest ($SHA7)" \
+            --notes "Build $SHA7 (run $GITHUB_RUN_NUMBER). Direct link: https://github.com/${{ github.repository }}/releases/download/trackandshare-latest/trackandshare.apk"

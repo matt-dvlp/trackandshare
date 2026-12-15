@@ -1,9 +1,6 @@
-> **Fork note.** This is `waymark-track`, a fork of [Samq64/OfflineGPX](https://github.com/Samq64/OfflineGPX) (GPLv3). It adds optional sharing features; see [NOTES.md](NOTES.md). The text below is upstream's and still describes the offline base.
+> **Fork note.** This is `trackandshare` (Track & Share), a fork of [Samq64/OfflineGPX](https://github.com/Samq64/OfflineGPX) (GPLv3). It adds optional sharing features; see [NOTES.md](NOTES.md). The text below is upstream's and still describes the offline base.
 
-# <img src="fastlane/metadata/android/en-US/images/icon.png" width="40" height="40" align="top"> Offline GPX
-<a href="https://f-droid.org/packages/dev.samuelq.gpx">
-  <img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="80">
-</a>
+# <img src="fastlane/metadata/android/en-US/images/icon.png" width="40" height="40" align="top"> Track & Share
 
 Record and manage rides, runs and hikes on an offline map, with no internet permission at all. Tracks are standard GPX files, and maps are optional [Mapsforge](https://download.mapsforge.org) files you import yourself. Runs on Android 12 or later.
 

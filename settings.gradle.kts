@@ -25,5 +25,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OfflineGPX"
+rootProject.name = "trackandshare"
 include(":app", ":core")
