@@ -407,7 +407,7 @@
 
     <string name="settings_section_sharing">Sharing</string>
     <string name="settings_live">Live location</string>
-    <string name="settings_live_explanation">Sends your position to your own web address every minute or two while you share. Off by default.</string>
+    <string name="settings_live_explanation">Sends your position to your own web address every minute or two while you share. Needs Workout upload to be on. Off by default.</string>
     <string name="settings_live_url">Web address</string>
     <string name="settings_live_url_hint">https://example.com/live</string>
     <string name="settings_live_url_invalid">Use an address starting with https://</string>

@@ -61,6 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -417,6 +418,8 @@ private fun LinkButtons(links: List<Pair<String, String>>, onClick: (String) -> 
     }
 }
 
+private const val DISABLED_ALPHA = 0.38f
+
 /** The whole row toggles, so its target isn't only the switch. */
 @Composable
 internal fun SwitchRow(
@@ -424,17 +427,19 @@ internal fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     explanation: String? = null,
+    /** Greyed and untouchable while something it depends on is off. */
+    enabled: Boolean = true,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = EdgePadding, vertical = 8.dp),
     ) {
-        SettingText(title, explanation, Modifier.weight(1f))
-        Switch(checked, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
+        SettingText(title, explanation, Modifier.weight(1f).alpha(if (enabled) 1f else DISABLED_ALPHA))
+        Switch(checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(start = 16.dp))
     }
 }
 
