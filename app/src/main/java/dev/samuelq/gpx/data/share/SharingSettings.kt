@@ -64,7 +64,7 @@ data class SharingSettings(
         const val DEFAULT_INTERVAL_MINUTES = 1
 
         /** How often a position is sent, in minutes. */
-        val INTERVAL_CHOICES = listOf(1, 5, 15, 30, 60)
+        val INTERVAL_CHOICES = listOf(1, 2, 5, 15, 30, 60)
 
         /** The choice nearest [minutes] (the shorter on a tie), so a value an older version stored (2) lands on one. */
         fun intervalChoice(minutes: Int): Int = INTERVAL_CHOICES.minBy { abs(it - minutes) }

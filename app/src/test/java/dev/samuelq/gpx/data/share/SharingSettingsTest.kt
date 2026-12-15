@@ -49,9 +49,10 @@ class SharingSettingsTest {
     @Test
     fun `an interval is one of the choices, the nearest for anything else`() {
         for (minutes in SharingSettings.INTERVAL_CHOICES) assertEquals(minutes, SharingSettings.intervalChoice(minutes))
-        // 2 was a choice before: it goes to the shorter neighbour.
-        assertEquals(1, SharingSettings.intervalChoice(2))
         assertEquals(5, SharingSettings.intervalChoice(4))
+        assertEquals(15, SharingSettings.intervalChoice(12))
+        // A tie goes to the shorter choice.
+        assertEquals(30, SharingSettings.intervalChoice(45))
         assertEquals(60, SharingSettings.intervalChoice(500))
         assertEquals(1, SharingSettings.intervalChoice(0))
     }
