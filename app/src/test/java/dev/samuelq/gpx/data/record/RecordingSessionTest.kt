@@ -560,9 +560,11 @@ class RecordingSessionTest {
     @Test
     fun `jitter while stopped does not read as moving again`() {
         val session = session().apply { autoPauseMps = limit }
-        val end = go(session, 0, 30, 0.0, walking)
+        // Steps of 5 m, the filter's threshold at this accuracy, so it stops exactly at [end].
+        val end = go(session, 0, 30, 0.0, 5.0)
         go(session, 31, 70, end, 0.0)
         assertTrue(session.autoPaused)
+        // 6 m out and back: each fix is a move to the filter, but the net distance from the stop never builds.
         for (second in 71L..140L) {
             now = second * 1_000
             session.onFix(fix(second, end + if (second % 2 == 0L) 6.0 else 0.0))
