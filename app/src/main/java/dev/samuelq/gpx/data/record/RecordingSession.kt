@@ -74,7 +74,7 @@ internal class RecordingSession(private val clock: () -> Long) {
     /** [totalSeconds] is counting. */
     val timing: Boolean get() = startedAt != null && pausedAt == null && heldAt == null
 
-    /** Earlier pauses included, matching the saved track's `totalDurationSeconds`. */
+    /** Pauses and the gaps between legs left out, matching the saved track's `totalDurationSeconds`. */
     val totalSeconds: Double
         get() = startedAt?.let { ((listOfNotNull(pausedAt, heldAt).minOrNull() ?: clock()) - it) / 1000.0 } ?: 0.0
 
@@ -85,9 +85,10 @@ internal class RecordingSession(private val clock: () -> Long) {
 
     /**
      * Carries on [track], a log an interruption left, before any fix: its line, waypoints and
-     * [distanceMeters], and its elapsed time to [nowMillis], with a gap before what comes next.
+     * [distanceMeters], and the time its segments add up to, with a gap before what comes next.
+     * The time since it ended is not counted: the clock carries on from where the track stopped.
      */
-    fun continueFrom(track: Track, distanceMeters: Double, nowMillis: Long) {
+    fun continueFrom(track: Track, distanceMeters: Double) {
         val points = track.points
         for (segment in 0 until points.segmentCount) {
             tracePoints.startSegment()
@@ -96,7 +97,15 @@ internal class RecordingSession(private val clock: () -> Long) {
         tracePoints.startSegment()
         waypoints += track.waypoints
         this.distanceMeters = distanceMeters
-        if (points.size > 0) startedAt = clock() - (nowMillis - points.timeMillis(0))
+        var recordedMillis = 0L
+        for (segment in 0 until points.segmentCount) {
+            val first = points.segmentStart(segment)
+            val last = points.segmentEnd(segment) - 1
+            if (last > first && points.hasTime(first) && points.hasTime(last)) {
+                recordedMillis += points.timeMillis(last) - points.timeMillis(first)
+            }
+        }
+        if (points.size > 0) startedAt = clock() - recordedMillis
     }
 
     /** Returns the point to log, or null if rejected or paused. */
@@ -182,6 +191,9 @@ internal class RecordingSession(private val clock: () -> Long) {
     fun resume(): Boolean {
         if (!paused) return false
         paused = false
+        // The pause is not part of the workout: the clock carries on from where it stopped.
+        val from = pausedAt
+        if (from != null) startedAt = startedAt?.plus(clock() - from)
         pausedAt = null
         return true
     }

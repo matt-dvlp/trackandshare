@@ -216,8 +216,8 @@ class TrackAnalyzerTest {
             profile.stats.movingDurationSeconds < 130.0,
             "moving time was ${profile.stats.movingDurationSeconds}, expected about 118",
         )
-        // Total duration is wall clock.
-        assertTrue(profile.stats.totalDurationSeconds > 700.0)
+        // Total time adds up the segments, so the ten-minute break is left out (59 s + 59 s).
+        assertEquals(118.0, profile.stats.totalDurationSeconds, 1e-3)
     }
 
     @Test

@@ -183,16 +183,12 @@ class RecordingService : Service() {
         if (resumed != null) {
             // Lost signal: a new segment, so nothing spans the gap.
             wal?.appendBreak()
-            session?.continueFrom(resumed.track, resumed.profile.stats.distanceMeters, System.currentTimeMillis())
+            session?.continueFrom(resumed.track, resumed.profile.stats.distanceMeters)
             session?.let(::publishTrace)
         } else if (continuing != null) {
             session?.untouched = true
             // The seeded log already ends in a break, so nothing spans the time between the legs.
-            session?.continueFrom(
-                continuing.loaded.track,
-                continuing.loaded.profile.stats.distanceMeters,
-                System.currentTimeMillis(),
-            )
+            session?.continueFrom(continuing.loaded.track, continuing.loaded.profile.stats.distanceMeters)
             session?.let(::publishTrace)
         }
         // Fixed now, so recolouring other tracks mid-recording doesn't move it; a resumed one keeps its own.

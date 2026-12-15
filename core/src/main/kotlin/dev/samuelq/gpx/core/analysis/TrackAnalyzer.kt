@@ -110,7 +110,16 @@ public object TrackAnalyzer {
         }
 
         val totalDistance = if (size > 0) distance[size - 1].toDouble() else 0.0
-        val totalDuration = if (hasTime && size > 0) elapsed[size - 1].toDouble() else 0.0
+        // The time of each segment added up, as OpenTracks does: a pause, a long gap or the time between
+        // a track and the leg that continues it is not part of the workout.
+        var totalDuration = 0.0
+        if (hasTime) {
+            for (segment in starts.indices) {
+                if (ends[segment] > starts[segment]) {
+                    totalDuration += (elapsed[ends[segment] - 1] - elapsed[starts[segment]]).toDouble()
+                }
+            }
+        }
 
         val stats = TrackStats(
             startedAt = startedAt,

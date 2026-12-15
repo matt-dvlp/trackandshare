@@ -313,10 +313,10 @@ class RecordingSessionTest {
         )
         val session = session()
         now = 5_000
-        // Ten minutes after the log's first point.
-        session.continueFrom(track, distanceMeters = 90.0, nowMillis = origin.plusSeconds(600).toEpochMilli())
+        session.continueFrom(track, distanceMeters = 90.0)
 
-        assertEquals(600.0, session.totalSeconds, 0.001)
+        // The two segments' own time (10 s each), not the gap between them nor the time since.
+        assertEquals(20.0, session.totalSeconds, 0.001)
         assertEquals(4, session.state().pointCount)
         assertEquals(1, session.state().waypoints.size)
         assertEquals(fix(30, 100.0), session.state().lastPoint)
@@ -330,7 +330,7 @@ class RecordingSessionTest {
     @Test
     fun `continuing an empty log starts the clock at the first fix as usual`() {
         val session = session()
-        session.continueFrom(Track(name = null, points = TrackPoints.EMPTY), distanceMeters = 0.0, nowMillis = 0)
+        session.continueFrom(Track(name = null, points = TrackPoints.EMPTY), distanceMeters = 0.0)
         assertFalse(session.timing)
         now = 1_000
         session.onFix(fix(0, 0.0))
@@ -342,7 +342,7 @@ class RecordingSessionTest {
             name = null,
             points = TrackPoints.of(listOf(fix(0, 0.0), fix(30, 100.0))),
         )
-        session.continueFrom(track, distanceMeters = 100.0, nowMillis = origin.plusSeconds(7_200).toEpochMilli())
+        session.continueFrom(track, distanceMeters = 100.0)
         session.untouched = true
     }
 
@@ -376,5 +376,31 @@ class RecordingSessionTest {
         savedLeg(session)
         assertNull(session.onFix(fix(7_200, 5_000.0, accuracy = 500.0)))
         assertTrue(session.untouched)
+    }
+
+    @Test
+    fun `a continued leg's clock picks up where the saved track ended, not after the gap`() {
+        val session = session()
+        now = 1_000_000
+        savedLeg(session)
+        // The saved leg ran 30 s; hours may have passed since.
+        assertEquals(30.0, session.totalSeconds, 0.001)
+        now = 1_010_000
+        assertEquals(40.0, session.totalSeconds, 0.001)
+    }
+
+    @Test
+    fun `time spent paused is not counted once recording resumes`() {
+        val session = session()
+        now = 0
+        session.onFix(fix(0, 0.0))
+        now = 30_000
+        session.pause(origin.plusSeconds(30))
+        now = 330_000
+        assertEquals(30.0, session.totalSeconds, 0.001)
+        assertTrue(session.resume())
+        assertEquals(30.0, session.totalSeconds, 0.001)
+        now = 340_000
+        assertEquals(40.0, session.totalSeconds, 0.001)
     }
 }
