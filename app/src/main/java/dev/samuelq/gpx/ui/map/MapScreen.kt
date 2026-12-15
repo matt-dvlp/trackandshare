@@ -90,6 +90,7 @@ import dev.samuelq.gpx.data.track.editableName
 import dev.samuelq.gpx.data.track.title
 import dev.samuelq.gpx.ui.format.LocalFormatters
 import dev.samuelq.gpx.ui.makeWay
+import dev.samuelq.gpx.ui.record.ActivityChip
 import dev.samuelq.gpx.ui.record.RecordingOutcomes
 import dev.samuelq.gpx.ui.record.RecordingSheet
 import dev.samuelq.gpx.ui.record.RecordingViewModel
@@ -916,6 +917,18 @@ fun MapScreen(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
                             .padding(start = panelCover + 12.dp, bottom = sheetInset + 4.dp),
+                    )
+                }
+
+                // Changeable at any time, so it is always on the map, not in the sheet that can be collapsed.
+                if (isRecording) {
+                    ActivityChip(
+                        activity = (recording.value as? RecordingState.Active)?.activity.orEmpty(),
+                        libraryCategories = categories.all,
+                        onSelect = recorder::setActivity,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = panelCover + 12.dp, top = 12.dp),
                     )
                 }
 

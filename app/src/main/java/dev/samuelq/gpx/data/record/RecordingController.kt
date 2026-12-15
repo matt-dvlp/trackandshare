@@ -35,6 +35,8 @@ sealed interface RecordingState {
         val locationOff: Boolean,
         /** The route palette slot it's drawn in and will be saved with. */
         val colorSlot: Int,
+        /** The category it will be saved under unless changed at Stop; blank is none. */
+        val activity: String = "",
     ) : RecordingState {
         /** Shared by the sheet and the notification, so they agree. */
         val status: RecordingStatus
@@ -146,6 +148,11 @@ class RecordingController(context: Context, private val locationSource: Location
 
     fun setColor(slot: Int) = send(RecordingService.ACTION_COLOR) {
         putExtra(RecordingService.EXTRA_COLOR, slot)
+    }
+
+    /** The category the recording is saved under; may change at any time. */
+    fun setActivity(name: String) = send(RecordingService.ACTION_ACTIVITY) {
+        putExtra(RecordingService.EXTRA_ACTIVITY, name)
     }
 
     private fun send(action: String, extras: Intent.() -> Unit = {}) {

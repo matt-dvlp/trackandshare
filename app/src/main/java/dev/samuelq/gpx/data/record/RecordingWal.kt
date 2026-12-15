@@ -23,6 +23,7 @@ import java.util.zip.CRC32
  * -*<crc>                                                      a segment break
  * W,<epochMillis>,<lat>,<lon>,[<ele>],[<base64 name>]*<crc>    a waypoint
  * C,<Garmin colour name>*<crc>                                 the line's colour; the last holds
+ * A,<base64 activity>*<crc>                                    the activity (the GPX type); the last holds
  * ```
  *
  * The CRC-32 of the line before the `*` drops one a power cut tore or storage corrupted.
@@ -50,6 +51,12 @@ class RecordingWal private constructor(val file: File, private val writer: Buffe
 
     fun appendColor(garminName: String) = writeLine("$COLOR_PREFIX$garminName")
 
+    /** Blank clears it. Base64, as a free-text name may hold commas. */
+    fun appendActivity(name: String) {
+        val encoded = Base64.getEncoder().encodeToString(name.toByteArray(Charsets.UTF_8))
+        writeLine("$ACTIVITY_PREFIX$encoded")
+    }
+
     private fun writeLine(line: String) {
         writer.write("$line$CHECK${checksum(line)}")
         writer.newLine()
@@ -63,6 +70,7 @@ class RecordingWal private constructor(val file: File, private val writer: Buffe
         private const val WAYPOINT = "W"
         private const val WAYPOINT_PREFIX = "$WAYPOINT,"
         private const val COLOR_PREFIX = "C,"
+        private const val ACTIVITY_PREFIX = "A,"
         private const val VERSION_PREFIX = "V,"
         private const val VERSION = 1
         private const val CHECK = '*'
@@ -94,6 +102,7 @@ class RecordingWal private constructor(val file: File, private val writer: Buffe
             val points = TrackPointsBuilder()
             val waypoints = mutableListOf<Waypoint>()
             var color: String? = null
+            var activity: String? = null
 
             file.useLines { lines ->
                 for (line in lines) {
@@ -104,13 +113,19 @@ class RecordingWal private constructor(val file: File, private val writer: Buffe
                         text == BREAK -> points.startSegment()
                         text.startsWith(WAYPOINT_PREFIX) -> parseWaypoint(text)?.let(waypoints::add)
                         text.startsWith(COLOR_PREFIX) -> color = text.removePrefix(COLOR_PREFIX)
+                        text.startsWith(ACTIVITY_PREFIX) -> activity = parseActivity(text.removePrefix(ACTIVITY_PREFIX))
                         else -> parsePoint(text)?.let(points::add)
                     }
                 }
             }
             if (points.size == 0) return null
-            return Track(name = null, points = points.build(), waypoints = waypoints, displayColor = color)
+            return Track(name = null, type = activity, points = points.build(), waypoints = waypoints, displayColor = color)
         }
+
+        /** The decoded name, or null if blank or not valid base64. */
+        private fun parseActivity(encoded: String): String? =
+            runCatching { String(Base64.getDecoder().decode(encoded), Charsets.UTF_8) }.getOrNull()
+                ?.trim()?.takeIf(String::isNotEmpty)
 
         private fun parsePoint(line: String): TrackPoint? {
             val parts = line.split(',')

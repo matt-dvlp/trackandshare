@@ -151,6 +151,9 @@
 
     <!-- Before Android asks for location; the reason for the use follows. -->
     <string name="location_why_title">Location access</string>
+    <string name="activity_none">Activity</string>
+    <string name="activity_custom">Custom…</string>
+    <string name="activity_chip_description">Activity: %1$s. Tap to change.</string>
     <string name="map_description">Map showing your tracks. Open one by tapping its line or from the Tracks list.</string>
     <string name="map_empty_body">Start a recording, open a track or import a map to get started.</string>
     <string name="map_empty_title">Nothing to show</string>

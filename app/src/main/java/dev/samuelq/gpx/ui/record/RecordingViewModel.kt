@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** The recording as the UI sees it: its state, its outcomes and what the user can do to it. */
@@ -27,9 +29,15 @@ class RecordingViewModel(private val controller: RecordingController, tracks: Tr
     /** Delivered once, so only [RecordingOutcomes] collects them. */
     val events: Flow<RecordingEvent> = controller.events
 
-    /** For naming a recording as it's saved. */
+    /** The running recording's activity, on its own so a tick doesn't rebuild [categories]. */
+    private val activity: Flow<String> =
+        controller.state.map { (it as? RecordingState.Active)?.activity.orEmpty() }.distinctUntilChanged()
+
+    /** For naming a recording as it's saved; the default is what the activity chip says, else the last one's. */
     internal val categories: StateFlow<CategoryChoice> =
-        combine(tracks.categories, tracks.lastRecordingCategory) { all, last -> CategoryChoice(all, last.orEmpty()) }
+        combine(tracks.categories, tracks.lastRecordingCategory, activity) { all, last, current ->
+            CategoryChoice(all, current.ifBlank { last.orEmpty() })
+        }
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(SHARE_GRACE_MILLIS),
@@ -49,6 +57,7 @@ class RecordingViewModel(private val controller: RecordingController, tracks: Tr
     fun markWaypoint() = controller.markWaypoint()
     fun addWaypoint(name: String) = controller.addWaypoint(name)
     fun setColor(slot: Int) = controller.setColor(slot)
+    fun setActivity(name: String) = controller.setActivity(name)
 
     companion object {
         private const val SHARE_GRACE_MILLIS = 5_000L

@@ -99,6 +99,7 @@ class RecordingService : Service() {
                     ACTION_MARK_WAYPOINT -> session?.markWaypoint(Instant.now())
                     ACTION_WAYPOINT -> addWaypoint(intent.getStringExtra(EXTRA_WAYPOINT_NAME) ?: "")
                     ACTION_COLOR -> setColor(intent.getIntExtra(EXTRA_COLOR, 0))
+                    ACTION_ACTIVITY -> setActivity(intent.getStringExtra(EXTRA_ACTIVITY).orEmpty())
                 }
                 // By id, so a START queued behind a stop still gets its recording.
                 if (session == null) stopSelf(startId)
@@ -160,6 +161,12 @@ class RecordingService : Service() {
         // Fixed now, so recolouring other tracks mid-recording doesn't move it; a resumed one keeps its own.
         val color = resumed?.track?.displayColor?.let(RouteColor::ofGarmin) ?: container.trackRepository.nextColor()
         setColor(color.ordinal)
+        // A resumed one keeps its own; else what the last recording was, so a repeat outing needs no tap.
+        setActivity(
+            resumed?.track?.type?.takeIf(String::isNotBlank)
+                ?: container.settingsRepository.lastRecordingCategory.value?.takeIf(String::isNotBlank)
+                ?: ActivityPresets.DEFAULT.name,
+        )
 
         publish()
         startTicker()
@@ -250,6 +257,14 @@ class RecordingService : Service() {
         val color = RouteColor.at(slot)
         session.colorSlot = color.ordinal
         wal?.appendColor(color.name)
+        publish()
+    }
+
+    private fun setActivity(name: String) {
+        val session = session ?: return
+        val trimmed = name.trim()
+        session.activity = trimmed
+        wal?.appendActivity(trimmed)
         publish()
     }
 
@@ -385,10 +400,12 @@ class RecordingService : Service() {
         internal const val ACTION_MARK_WAYPOINT = "dev.samuelq.gpx.RECORD_MARK_WAYPOINT"
         internal const val ACTION_WAYPOINT = "dev.samuelq.gpx.RECORD_WAYPOINT"
         internal const val ACTION_COLOR = "dev.samuelq.gpx.RECORD_COLOR"
+        internal const val ACTION_ACTIVITY = "dev.samuelq.gpx.RECORD_ACTIVITY"
         internal const val EXTRA_NAME = "name"
         internal const val EXTRA_CATEGORY = "category"
         internal const val EXTRA_WAYPOINT_NAME = "waypoint_name"
         internal const val EXTRA_COLOR = "color"
+        internal const val EXTRA_ACTIVITY = "activity"
         internal const val EXTRA_RESUME = "resume"
 
         private const val TAG = "RecordingService"

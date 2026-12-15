@@ -60,6 +60,32 @@ class RecordingWalTest {
     }
 
     @Test
+    fun `the last activity logged is the track's type`() {
+        val file = walFile()
+        RecordingWal.open(file).use { wal ->
+            wal.appendActivity("Walking")
+            wal.append(TrackPoint(1.0, 2.0, time = at))
+            wal.appendActivity("Hiking, \"steep\"\nday")
+        }
+        assertEquals("Hiking, \"steep\"\nday", RecordingWal.recover(file)?.type)
+    }
+
+    @Test
+    fun `a blank activity clears the type and a log without one has none`() {
+        val file = walFile()
+        RecordingWal.open(file).use { wal ->
+            wal.appendActivity("Walking")
+            wal.append(TrackPoint(1.0, 2.0, time = at))
+            wal.appendActivity("  ")
+        }
+        assertNull(RecordingWal.recover(file)?.type)
+
+        val plain = File(dir, "plain.wal")
+        RecordingWal.open(plain).use { it.append(TrackPoint(1.0, 2.0, time = at)) }
+        assertNull(RecordingWal.recover(plain)?.type)
+    }
+
+    @Test
     fun `reopening appends rather than truncating`() {
         val file = walFile()
         RecordingWal.open(file).use { it.append(TrackPoint(1.0, 2.0, time = at)) }

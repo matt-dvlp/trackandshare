@@ -42,7 +42,7 @@ import dev.samuelq.gpx.ui.track.CategoryField
 import dev.samuelq.gpx.ui.track.StatRow
 import dev.samuelq.gpx.ui.track.distanceAndElapsed
 
-/** The categories in use, and the one a new recording gets unless changed: the last one's. */
+/** The categories in use, and the one a recording gets unless changed: the chip's while recording, else the last one's. */
 internal class CategoryChoice(val all: List<String>, val default: String)
 
 /** Stop's question. Dismissing it keeps recording. */
@@ -113,7 +113,10 @@ internal fun RecoveredRecordingDialog(
                 }
             },
             canSave = true,
-            categories = categories,
+            // What the log says it was, else the usual default.
+            categories = recording.track.type?.takeIf(String::isNotBlank)
+                ?.let { CategoryChoice(categories.all, it) }
+                ?: categories,
             onSave = onSave,
             onDiscard = onDiscard,
             onDismiss = null,

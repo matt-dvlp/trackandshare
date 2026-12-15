@@ -287,6 +287,14 @@ class RecordingSessionTest {
     }
 
     @Test
+    fun `the activity is published and starts blank`() {
+        val session = session()
+        assertEquals("", session.state().activity)
+        session.activity = "Hiking"
+        assertEquals("Hiking", session.state().activity)
+    }
+
+    @Test
     fun `the colour slot is published`() {
         val session = session()
         session.colorSlot = 3

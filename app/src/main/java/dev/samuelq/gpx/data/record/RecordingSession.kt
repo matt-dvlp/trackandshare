@@ -53,6 +53,9 @@ internal class RecordingSession(private val clock: () -> Long) {
     /** The route palette slot it's drawn in and will be saved with. */
     var colorSlot = 0
 
+    /** What is being done, saved as the track's category; changeable at any time. Blank is none. */
+    var activity = ""
+
     /** Set by the service as the provider goes and comes back. */
     var locationOff = false
 
@@ -205,6 +208,7 @@ internal class RecordingSession(private val clock: () -> Long) {
         waypoints = waypoints.toList(),
         locationOff = locationOff,
         colorSlot = colorSlot,
+        activity = activity,
     )
 
     private companion object {
