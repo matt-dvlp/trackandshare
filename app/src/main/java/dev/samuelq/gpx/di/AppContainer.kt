@@ -36,7 +36,7 @@ class AppContainer(context: Context) {
 
     private val database by lazy { GpxDatabase.create(appContext) }
 
-    val trackRepository by lazy {
+    val trackRepository: TrackRepository by lazy {
         TrackRepository(appContext, database.trackDao(), settingsRepository, applicationScope).also { repository ->
             repository.onRecordingSaved = { id -> workoutUploader.enqueue(id) }
             repository.onDeleted = { ids -> workoutUploader.forget(ids) }
@@ -44,7 +44,7 @@ class AppContainer(context: Context) {
     }
 
     /** Sends each finished recording to the user's own server, when that is switched on. */
-    val workoutUploader by lazy {
+    val workoutUploader: WorkoutUploader by lazy {
         WorkoutUploader(
             store = PrefsUploadStore(appContext),
             transport = HttpWorkoutTransport(),
