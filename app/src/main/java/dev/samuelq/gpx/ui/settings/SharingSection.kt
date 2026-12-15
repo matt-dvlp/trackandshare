@@ -101,7 +101,7 @@ internal fun SharingSection(viewModel: SettingsViewModel) {
             initial = settings.liveUrl,
             hint = stringResource(R.string.settings_live_url_hint),
             keyboard = KeyboardType.Uri,
-            validate = { it.isBlank() || SharingSettings.isHttpUrl(it) },
+            validate = { it.isBlank() || SharingSettings.isHttpsUrl(it) },
             error = stringResource(R.string.settings_live_url_invalid),
             onSave = viewModel::setLiveUrl,
             onDismiss = { editing = null },

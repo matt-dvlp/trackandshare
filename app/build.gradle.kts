@@ -9,8 +9,9 @@ plugins {
 }
 
 /**
- * Fails the build if the merged manifest asks for the network: the merger folds in every
- * dependency's permissions, so a library bump can add INTERNET silently.
+ * Fails the build if the merged manifest asks for more network access than the app's own
+ * INTERNET (location sharing posts to the user's server): the merger folds in every dependency's
+ * permissions, so a library bump can add network-state or Wi-Fi access silently.
  *
  * A transform of the merged manifest rather than an `assemble` hook, so it can't be skipped.
  */
@@ -33,10 +34,10 @@ abstract class CheckNoNetworkPermissions : DefaultTask() {
                     appendLine("The merged manifest grants network access:")
                     declared.forEach { appendLine("    $it") }
                     appendLine()
-                    appendLine("This app is offline by construction. A dependency most likely")
-                    appendLine("declared one of these. Drop the dependency or, only if it works")
-                    appendLine("offline, strip the permission with tools:node=\"remove\" in")
-                    appendLine("AndroidManifest.xml and a comment saying why.")
+                    appendLine("The app asks only for INTERNET, to send the location the user shares.")
+                    appendLine("A dependency most likely declared one of these. Drop the dependency or,")
+                    appendLine("only if it works without it, strip the permission with")
+                    appendLine("tools:node=\"remove\" in AndroidManifest.xml and a comment saying why.")
                 },
             )
         }
@@ -44,8 +45,8 @@ abstract class CheckNoNetworkPermissions : DefaultTask() {
     }
 
     private companion object {
+        /** INTERNET is allowed: only the user-configured sharing endpoint uses it. */
         val BANNED = listOf(
-            "android.permission.INTERNET",
             "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.ACCESS_WIFI_STATE",
         )

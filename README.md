@@ -2,7 +2,7 @@
 
 # <img src="fastlane/metadata/android/en-US/images/icon.png" width="40" height="40" align="top"> Track & Share
 
-Record and manage rides, runs and hikes on an offline map, with no internet permission at all. Tracks are standard GPX files, and maps are optional [Mapsforge](https://download.mapsforge.org) files you import yourself. Runs on Android 12 or later.
+Record and manage rides, runs and hikes on an offline map. The app works fully offline; its only network feature is optional location sharing to a web address you set yourself (off by default). Tracks are standard GPX files, and maps are optional [Mapsforge](https://download.mapsforge.org) files you import yourself. Runs on Android 12 or later.
 
 <p>
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_map.png" alt="Tracks on an offline map" width="24%">
@@ -24,7 +24,7 @@ Record and manage rides, runs and hikes on an offline map, with no internet perm
 
 ## Non-features
 
-- Anything requiring internet access
+- Anything requiring internet access (sharing to your own server is optional)
 - External device integration
 - Map routing or searching
 
@@ -32,7 +32,7 @@ Record and manage rides, runs and hikes on an offline map, with no internet perm
 
 <details>
   <summary>Is internet-based data collection possible?</summary>
-  Not through the app itself, which lacks the <code>INTERNET</code> permission and fails to build with it. Android's cloud backup is disabled and only device-to-device transfers are allowed, though some backup apps, such as Seedvault, can use the device-to-device path and store your data wherever they're set to. However, recording needs system location on, so there is no guarantee that Android itself or other apps don't collect that data.
+  The app has one network feature, off until you turn it on and give it a web address: live location sharing posts your position to <em>your own</em> server (and, later, a finished workout to it). It asks for the <code>INTERNET</code> permission for that and for nothing else; it contacts no one else and has no analytics, ads or accounts. The build fails if a dependency adds <code>ACCESS_NETWORK_STATE</code> or <code>ACCESS_WIFI_STATE</code>. Android's cloud backup is disabled and only device-to-device transfers are allowed, though some backup apps, such as Seedvault, can use the device-to-device path and store your data wherever they're set to. However, recording needs system location on, so there is no guarantee that Android itself or other apps don't collect that data.
 </details>
 <details>
   <summary>Was AI used?</summary>
@@ -51,7 +51,7 @@ to start Gradle, which then builds with an installed JDK 21 or fetches one.
 
 The release build is minified but unsigned; sign it with your own key.
 
-The build fails if any dependency adds a network permission to the merged manifest
+The build fails if any dependency adds a network-state or Wi-Fi permission to the merged manifest
 (`CheckNoNetworkPermissions` in `app/build.gradle.kts`).
 
 ## Testing

@@ -1,13 +1,14 @@
-A GPX recorder and manager for Android written in Kotlin and Compose with no INTERNET permission. Vector based `.map` files are imported manually by the user. Try to avoid unnecessary app permissions and large (1MB+) libraries. Keep code comments concise. When an emulator is available specify it every time to avoid touching physical devices. The emulator's app state does not matter.
+A GPX recorder and manager for Android written in Kotlin and Compose with one optional network feature (location sharing to the user's own server; INTERNET is the only network permission). Vector based `.map` files are imported manually by the user. Try to avoid unnecessary app permissions and large (1MB+) libraries. Keep code comments concise. When an emulator is available specify it every time to avoid touching physical devices. The emulator's app state does not matter.
 
 See README.md for the source layout and the build, test, coverage and style commands.
 
 ## Constraints
 
-- `CheckNoNetworkPermissions` in `app/build.gradle.kts` fails the build if INTERNET,
-  ACCESS_NETWORK_STATE or ACCESS_WIFI_STATE reaches the merged manifest. A dependency that
+- `CheckNoNetworkPermissions` in `app/build.gradle.kts` fails the build if
+  ACCESS_NETWORK_STATE or ACCESS_WIFI_STATE reaches the merged manifest (INTERNET is the app's
+  own, for sharing; only `data/share/HttpPositionTransport` uses the network). A dependency that
   declares one is dropped, or has it stripped with `tools:node="remove"` and a comment saying
-  why it works offline. Stripping can't leak, since the OS then refuses sockets, but a
+  why it works without it. Stripping can't leak, since the OS then refuses sockets, but a
   library that does use the network will fail. Any new permission must map to a feature a
   user can name.
 - Location is platform `LocationManager` on `GPS_PROVIDER`. Not the fused provider: that

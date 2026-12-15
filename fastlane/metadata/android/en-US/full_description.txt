@@ -1,4 +1,4 @@
-<p>Record and manage rides, runs and hikes on an offline map, with no internet permission at all. Tracks are standard GPX files, and maps are optional <a href="https://download.mapsforge.org">Mapsforge</a> files you import yourself.</p>
+<p>Record and manage rides, runs and hikes on an offline map. It works fully offline; its only network feature is optional location sharing to a web address you set yourself, off by default. Tracks are standard GPX files, and maps are optional <a href="https://download.mapsforge.org">Mapsforge</a> files you import yourself.</p>
 
 <p><b>Features</b></p>
 <ul>
@@ -14,7 +14,7 @@
 
 <p><b>Non-features</b></p>
 <ul>
-<li>Anything requiring internet access</li>
+<li>Anything requiring internet access (sharing is optional and goes only to your own server)</li>
 <li>External device integration</li>
 <li>Map routing or searching</li>
 </ul>

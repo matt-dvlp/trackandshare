@@ -34,17 +34,17 @@ data class SharingSettings(
     val defaultOption: ShareOption = ShareOption.MIN_30,
 ) {
     /** Sharing can be started: on, with a web address to send to. */
-    val available: Boolean get() = liveEnabled && isHttpUrl(liveUrl)
+    val available: Boolean get() = liveEnabled && isHttpsUrl(liveUrl)
 
     companion object {
         const val DEFAULT_INTERVAL_MINUTES = 1
         const val DEFAULT_TAIL_MINUTES = 10
         val TAIL_CHOICES = listOf(0, 5, 10, 20, 30, 60)
 
-        fun isHttpUrl(url: String): Boolean {
+        /** Secure only: the token travels with every position, and Android blocks plain http anyway. */
+        fun isHttpsUrl(url: String): Boolean {
             val trimmed = url.trim()
-            return (trimmed.startsWith("https://") || trimmed.startsWith("http://")) &&
-                trimmed.substringAfter("://").isNotBlank()
+            return trimmed.startsWith("https://") && trimmed.substringAfter("://").isNotBlank()
         }
     }
 }

@@ -16,7 +16,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- CheckNoNetworkPermissions fails the build if a dependency merges one in. -->
+    <!--
+      The one network permission: location sharing posts to the web address the user sets, and
+      nothing else does. Nothing is sent unless sharing is on. CheckNoNetworkPermissions still
+      fails the build if a dependency merges in ACCESS_NETWORK_STATE or ACCESS_WIFI_STATE.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 

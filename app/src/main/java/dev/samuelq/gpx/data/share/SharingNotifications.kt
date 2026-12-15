@@ -46,6 +46,10 @@ internal fun Context.sharingSummary(state: SharingState): String {
     }
     val fix = when {
         state.locationOff -> getString(R.string.share_status_location_off)
+        state.sendFailed && state.lastSentMillis != null ->
+            getString(R.string.share_status_send_failed_last, clockTime(state.lastSentMillis))
+        state.sendFailed -> getString(R.string.share_status_send_failed)
+        state.lastSentMillis != null -> getString(R.string.share_status_last_sent, clockTime(state.lastSentMillis))
         state.lastFixMillis != null -> getString(R.string.share_status_last_fix, clockTime(state.lastFixMillis))
         else -> getString(R.string.share_status_waiting)
     }

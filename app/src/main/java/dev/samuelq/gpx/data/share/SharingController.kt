@@ -18,6 +18,10 @@ data class SharingState(
     /** Epoch millis of the newest fix, null before the first. */
     val lastFixMillis: Long? = null,
     val locationOff: Boolean = false,
+    /** Epoch millis the server last took a position, null before the first. */
+    val lastSentMillis: Long? = null,
+    /** The newest send didn't get through: no network, or the server said no. */
+    val sendFailed: Boolean = false,
 ) {
     val active: Boolean get() = phase != SharingPhase.Off
 }
@@ -135,6 +139,17 @@ class SharingController(
             _state.value = _state.value.copy(
                 lastFixMillis = location.time.takeIf { it > 0 } ?: clock(),
                 locationOff = false,
+            )
+        }
+    }
+
+    /** From the sender, after each attempt. */
+    fun onSent(ok: Boolean, atMillis: Long) {
+        synchronized(lock) {
+            if (!session.active) return
+            _state.value = _state.value.copy(
+                lastSentMillis = if (ok) atMillis else _state.value.lastSentMillis,
+                sendFailed = !ok,
             )
         }
     }

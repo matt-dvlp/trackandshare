@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /** Raw `GPS_PROVIDER` fixes; not the fused provider, which needs Play Services. Stateless, so shared. */
 class LocationSource(
@@ -74,6 +75,9 @@ class LocationSource(
 
         awaitClose { locationManager.removeUpdates(listener) }
     }
+
+    /** [elevationOf] for callers on any thread: the conversion may read the geoid model from disk. */
+    suspend fun altitudeOf(location: Location): Double? = withContext(io) { elevationOf(location) }
 
     /**
      * GPS altitude is above the WGS84 ellipsoid, up to ~100 m from sea level. Converted with a

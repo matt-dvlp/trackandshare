@@ -1151,13 +1151,20 @@ private const val SidePanelWindowFraction = 1f / 3
 /** Material's expanded window width class begins here. */
 private val ExpandedWidth = 840.dp
 
-/** The share-location button: grey when off, green with the time left while sharing. */
+/** The share-location button: grey when off, green with the time left while sharing, amber if the last send failed. */
 @Composable
 private fun ShareButton(state: SharingState, label: String, onClick: () -> Unit) {
     val sharing = state.active
-    val colour = if (sharing) ShareGreen else MaterialTheme.colorScheme.onSurfaceVariant
+    val colour = when {
+        state.active && state.sendFailed -> ShareAmber
+        sharing -> ShareGreen
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     val description = if (sharing) {
-        stringResource(R.string.share_button_sharing_description, label)
+        stringResource(
+            if (state.sendFailed) R.string.share_button_failed_description else R.string.share_button_sharing_description,
+            label,
+        )
     } else {
         stringResource(R.string.share_button_description)
     }
@@ -1172,3 +1179,4 @@ private fun ShareButton(state: SharingState, label: String, onClick: () -> Unit)
 }
 
 private val ShareGreen = Color(0xFF2E9E57)
+private val ShareAmber = Color(0xFFE08A00)

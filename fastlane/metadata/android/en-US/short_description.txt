@@ -1,1 +1,1 @@
-Record and manage GPX tracks on an offline map, with no internet permission
+GPX recorder with offline maps and optional live location sharing
