@@ -380,6 +380,13 @@ class RecordingService : Service() {
                 controller.emit(RecordingEvent.Discarded(aside))
                 return
             }
+            val row = RecordingWal.continuedRow(log.file)
+            if (row != null && session?.untouched == true) {
+                // Stopped before the new leg got a point: the saved track is as it was, so leave it, and its upload.
+                log.file.delete()
+                controller.emit(RecordingEvent.Saved(row))
+                return
+            }
             // What was logged, analysed as it will be saved, rather than the running numbers.
             val track = RecordingWal.recover(log.file)
             val profile = track?.let(TrackAnalyzer::analyze)
@@ -393,13 +400,6 @@ class RecordingService : Service() {
                 return
             }
             val trackId = RecordingWal.trackId(log.file)
-            val row = RecordingWal.continuedRow(log.file)
-            if (row != null && session?.untouched == true) {
-                // Stopped before the new leg got a point: the saved track is as it was, so leave it, and its upload.
-                log.file.delete()
-                controller.emit(RecordingEvent.Saved(row))
-                return
-            }
             val saved = if (row != null && trackId != null) {
                 container.trackRepository.saveContinuation(row, track.labelled(label), profile, trackId)
             } else {
