@@ -14,3 +14,4 @@ captures/
 *.idsig
 .kotlin/
 __pycache__/
+.signing/

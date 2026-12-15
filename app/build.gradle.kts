@@ -69,14 +69,29 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.samuelq.gpx"
+        // Own id so it installs next to the upstream app; the code namespace stays dev.samuelq.gpx.
+        applicationId = "app.waymark.track"
         minSdk = libs.versions.minSdk.get().toInt()
         // AGP 9 defaults this to compileSdk; pinned so a compileSdk bump can't change behaviour.
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 5
-        versionName = "0.4.0"
+        // CI builds count up with the run number; always above upstream's own codes.
+        versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1)
+        versionName = "0.4.0-wm"
         buildConfigField("String", "GIT_HASH", "\"$gitHash\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Signing material comes only from CI secrets, never from the repo.
+    signingConfigs {
+        val keystorePath = System.getenv("WM_KEYSTORE")
+        if (keystorePath != null) {
+            create("ci") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("WM_STORE_PASS")
+                keyAlias = System.getenv("WM_KEY_ALIAS")
+                keyPassword = System.getenv("WM_STORE_PASS")
+            }
+        }
     }
 
     buildTypes {
@@ -85,6 +100,7 @@ android {
             enableAndroidTestCoverage = true
         }
         release {
+            signingConfigs.findByName("ci")?.let { signingConfig = it }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
