@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -45,6 +46,8 @@ import dev.samuelq.gpx.R
 import dev.samuelq.gpx.core.analysis.TrackProfile
 import dev.samuelq.gpx.data.record.RecordingState
 import dev.samuelq.gpx.data.record.RecordingStatus
+import dev.samuelq.gpx.data.share.PartialStatus
+import dev.samuelq.gpx.data.share.clockTime
 import dev.samuelq.gpx.ui.DialogTitle
 import dev.samuelq.gpx.ui.EdgePadding
 import dev.samuelq.gpx.ui.format.Formatters
@@ -60,6 +63,8 @@ import dev.samuelq.gpx.ui.track.distanceAndElapsed
 @Composable
 fun RecordingSheet(
     state: RecordingState.Active,
+    /** How the partial workout's sending goes; null when it isn't sent from here. */
+    partial: PartialStatus?,
     /** The slot it's drawn in and will be saved with. */
     colorSlot: Int,
     onColor: (Int) -> Unit,
@@ -92,7 +97,7 @@ fun RecordingSheet(
         onPeekHeightChange = onPeekHeightChange,
         pointCount = state.pointCount,
     ) {
-        RecordingHeader(state, colorSlot, onColor, onPause, onResume, onStop, onMarkWaypoint, onAddWaypoint)
+        RecordingHeader(state, partial, colorSlot, onColor, onPause, onResume, onStop, onMarkWaypoint, onAddWaypoint)
     }
 }
 
@@ -100,6 +105,7 @@ fun RecordingSheet(
 @Composable
 private fun RecordingHeader(
     state: RecordingState.Active,
+    partial: PartialStatus?,
     colorSlot: Int,
     onColor: (Int) -> Unit,
     onPause: () -> Unit,
@@ -159,6 +165,8 @@ private fun RecordingHeader(
             )
         }
 
+        partial?.let { PartialLine(it) }
+
         val speedLabel = stringResource(R.string.chart_speed)
         StatRow(
             distanceAndElapsed(state.distanceMeters, state.totalSeconds) + Stat(
@@ -212,6 +220,25 @@ private fun RecordingHeader(
             },
         )
     }
+}
+
+/** Whether the partial workout is reaching the server, in the same words as live sharing's status. */
+@Composable
+private fun PartialLine(status: PartialStatus) {
+    val context = LocalContext.current
+    val last = status.lastSentMillis?.let(context::clockTime)
+    val text = when {
+        status.failed && last != null -> stringResource(R.string.record_partial_failed_last, last)
+        status.failed -> stringResource(R.string.record_partial_failed)
+        last != null -> stringResource(R.string.record_partial_sent, last)
+        else -> stringResource(R.string.record_partial_waiting)
+    }
+    Text(
+        text = text,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.bodyMedium,
+        color = if (status.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** A waypoint's note: new while recording, else [initial] to edit, with [onDelete] if it can go. */

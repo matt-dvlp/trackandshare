@@ -29,7 +29,7 @@ class PartialSenderTest {
     }
 
     private fun TestScope.partial(): PartialSender =
-        PartialSender(LiveSender(transport, clock = { now }) { _, _ -> }, { target }, backgroundScope)
+        PartialSender(transport, { target }, backgroundScope, clock = { now })
 
     private fun point(timeMillis: Long) = TrackPoint(
         latitude = 45.0,
@@ -116,6 +116,32 @@ class PartialSenderTest {
         sender.onPoint(point(1_699_999_000_000L), "Cycling", ID)
         runCurrent()
         assertEquals(2, bodies.size)
+    }
+
+    @Test
+    fun `the status follows the sends`() = runTest(StandardTestDispatcher()) {
+        val sender = partial()
+        assertEquals(PartialStatus(), sender.status.value)
+        sender.onPoint(point(1_700_000_000_000L), "Cycling", ID)
+        runCurrent()
+        assertEquals(PartialStatus(lastSentMillis = now), sender.status.value)
+
+        // A failure keeps when it last worked.
+        val sentAt = now
+        answer = SendResult.RETRY
+        now += 70_000
+        sender.onPoint(point(1_700_000_070_000L), "Cycling", ID)
+        runCurrent()
+        assertEquals(PartialStatus(lastSentMillis = sentAt, failed = true), sender.status.value)
+
+        answer = SendResult.OK
+        now += 30_000
+        sender.retry()
+        runCurrent()
+        assertEquals(PartialStatus(lastSentMillis = now), sender.status.value)
+
+        sender.clear()
+        assertEquals(PartialStatus(), sender.status.value)
     }
 
     private companion object {

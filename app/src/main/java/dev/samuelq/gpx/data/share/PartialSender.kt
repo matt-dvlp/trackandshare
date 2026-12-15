@@ -3,10 +3,22 @@ package dev.samuelq.gpx.data.share
 import dev.samuelq.gpx.core.model.TrackPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** Where a partial workout's positions go; the same token as the finished upload. */
 data class PartialTarget(val url: String, val token: String)
+
+/** How the partial workout's sending is going, for the recording sheet. */
+data class PartialStatus(
+    /** Epoch millis the server last took a position, null before the first. */
+    val lastSentMillis: Long? = null,
+    /** The newest send didn't get through: no network, or the server said no. */
+    val failed: Boolean = false,
+)
 
 /**
  * Sends the recording's own accepted points, about one a minute, to the address chosen for partial
@@ -19,11 +31,19 @@ data class PartialTarget(val url: String, val token: String)
  * change in Settings takes effect without a restart.
  */
 class PartialSender(
-    private val sender: LiveSender,
+    transport: PositionTransport,
     private val target: () -> PartialTarget?,
     scope: CoroutineScope,
     private val spacingMillis: Long = SPACING_MILLIS,
+    clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val _status = MutableStateFlow(PartialStatus())
+    val status: StateFlow<PartialStatus> = _status.asStateFlow()
+
+    private val sender = LiveSender(transport, clock) { ok, at ->
+        _status.update { if (ok) PartialStatus(lastSentMillis = at) else it.copy(failed = true) }
+    }
+
     // Conflated, so a slow network never holds up the recording.
     private val wake = Channel<Unit>(Channel.CONFLATED)
     private var lastOfferedAt: Long? = null
@@ -67,6 +87,7 @@ class PartialSender(
     fun clear() {
         sender.clear()
         lastOfferedAt = null
+        _status.value = PartialStatus()
     }
 
     companion object {

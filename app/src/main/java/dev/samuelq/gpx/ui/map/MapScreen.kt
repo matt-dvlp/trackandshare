@@ -159,6 +159,7 @@ fun MapScreen(
     val focused by viewModel.focused.collectAsStateWithLifecycle()
     // Not read here but where it's shown: it changes every second, and this screen is large.
     val recording = recorder.state.collectAsStateWithLifecycle()
+    val partialStatus by recorder.partialStatus.collectAsStateWithLifecycle()
     val isRecording by remember { derivedStateOf { recording.value is RecordingState.Active } }
     val basemaps by viewModel.basemaps.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -790,6 +791,7 @@ fun MapScreen(
                 SheetSubject.Recording -> (recording.value as? RecordingState.Active)?.let { active ->
                     RecordingSheet(
                         state = active,
+                        partial = partialStatus,
                         colorSlot = active.colorSlot,
                         onColor = recorder::setColor,
                         profile = live,

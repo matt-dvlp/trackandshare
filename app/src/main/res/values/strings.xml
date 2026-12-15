@@ -380,6 +380,10 @@
     <string name="share_status_workout">During this workout</string>
     <string name="share_status_until">Until %1$s</string>
     <string name="share_status_last_fix">last fix %1$s</string>
+    <string name="record_partial_sent">Partial workout: last sent %1$s</string>
+    <string name="record_partial_waiting">Partial workout: waiting to send</string>
+    <string name="record_partial_failed">Partial workout: can\'t reach the server</string>
+    <string name="record_partial_failed_last">Partial workout: can\'t reach the server · last sent %1$s</string>
     <string name="share_status_last_sent">last sent %1$s</string>
     <string name="share_status_send_failed">can\'t reach the server</string>
     <string name="share_status_send_failed_last">can\'t reach the server · last sent %1$s</string>

@@ -11,7 +11,6 @@ import dev.samuelq.gpx.data.record.RecordingController
 import dev.samuelq.gpx.data.record.RecordingRecovery
 import dev.samuelq.gpx.data.settings.SettingsRepository
 import dev.samuelq.gpx.data.share.HttpPositionTransport
-import dev.samuelq.gpx.data.share.LiveSender
 import dev.samuelq.gpx.data.share.PartialSender
 import dev.samuelq.gpx.data.share.PartialTarget
 import dev.samuelq.gpx.data.share.SharingController
@@ -82,10 +81,14 @@ class AppContainer(context: Context) {
     /** Sends a recording's positions to the partial-workout address, when that is chosen; the recording feeds it. */
     val partialSender by lazy {
         PartialSender(
-            sender = LiveSender(HttpPositionTransport()) { _, _ -> },
+            transport = HttpPositionTransport(),
             target = {
                 val settings = sharingSettings.settings.value
-                if (settings.partialSeparate) PartialTarget(settings.partialUrl, sharingSettings.uploadToken()) else null
+                if (settings.partialSeparate) {
+                    PartialTarget(settings.partialUrl, sharingSettings.uploadToken())
+                } else {
+                    null
+                }
             },
             scope = applicationScope,
         )

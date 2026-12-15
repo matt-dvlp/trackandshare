@@ -7,6 +7,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import dev.samuelq.gpx.data.record.RecordingController
 import dev.samuelq.gpx.data.record.RecordingEvent
 import dev.samuelq.gpx.data.record.RecordingState
+import dev.samuelq.gpx.data.share.PartialSender
+import dev.samuelq.gpx.data.share.PartialStatus
+import dev.samuelq.gpx.data.share.SharingSettingsRepository
 import dev.samuelq.gpx.data.track.TrackLabel
 import dev.samuelq.gpx.data.track.TrackRepository
 import dev.samuelq.gpx.di.appContainer
@@ -19,7 +22,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** The recording as the UI sees it: its state, its outcomes and what the user can do to it. */
-class RecordingViewModel(private val controller: RecordingController, tracks: TrackRepository) : ViewModel() {
+class RecordingViewModel(
+    private val controller: RecordingController,
+    tracks: TrackRepository,
+    sharing: SharingSettingsRepository,
+    partial: PartialSender,
+) : ViewModel() {
 
     val state: StateFlow<RecordingState> = controller.state
 
@@ -28,6 +36,11 @@ class RecordingViewModel(private val controller: RecordingController, tracks: Tr
 
     /** Delivered once, so only [RecordingOutcomes] collects them. */
     val events: Flow<RecordingEvent> = controller.events
+
+    /** How the partial workout's sending goes; null unless it has its own address (sharing shows its own). */
+    val partialStatus: StateFlow<PartialStatus?> =
+        combine(sharing.settings, partial.status) { settings, status -> status.takeIf { settings.partialSeparate } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SHARE_GRACE_MILLIS), null)
 
     /** The running recording's activity, on its own so a tick doesn't rebuild [categories]. */
     private val activity: Flow<String> =
@@ -64,7 +77,12 @@ class RecordingViewModel(private val controller: RecordingController, tracks: Tr
 
         val Factory = viewModelFactory {
             initializer {
-                RecordingViewModel(appContainer.recordingController, appContainer.trackRepository)
+                RecordingViewModel(
+                    appContainer.recordingController,
+                    appContainer.trackRepository,
+                    appContainer.sharingSettings,
+                    appContainer.partialSender,
+                )
             }
         }
     }
