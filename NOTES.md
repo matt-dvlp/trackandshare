@@ -37,4 +37,4 @@ Index: `~/apps/README.md`. General lessons: `~/apps/LESSONS-ANDROID.md`.
 - Sharing is its own session separate from recording (own GPS request at the chosen interval, stop time persisted on the phone, survives kill/reboot, never runs forever), with a persistent notification "Sharing until hh:mm" + Stop button. Started only by the user or by a recording they start, app in foreground, so no background-location permission expected (verify). After the workout ends pings continue without track id.
 - Activity chip: changeable any time during the recording (see plan #2).
 - Smallest on-demand duration 10 min.
-- Open: exact meaning of "a stop is a stop" for the post-workout tail (see chat 2026-12-15): stopping the sharing must end it at once; whether stopping the recording cancels the tail is to be confirmed.
+- Two kinds of stop (confirmed 2026-12-15): **Stop sharing** (icon/notification button) ends sharing immediately, also during the post-workout tail. **Stop recording** ends the workout and starts the tail (sharing continues N min, default 10, countdown shown) when "keep sharing after the workout" is set; without it sharing ends with the workout.
