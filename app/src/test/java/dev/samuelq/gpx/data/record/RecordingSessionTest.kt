@@ -1,6 +1,7 @@
 package dev.samuelq.gpx.data.record
 
 import dev.samuelq.gpx.core.analysis.FixFilter
+import dev.samuelq.gpx.core.analysis.TrackAnalyzer
 import dev.samuelq.gpx.core.model.Track
 import dev.samuelq.gpx.core.model.TrackPoint
 import dev.samuelq.gpx.core.model.TrackPoints
@@ -462,7 +463,11 @@ class RecordingSessionTest {
         assertEquals(1, resumed.size)
         assertEquals(2, session.trace().segmentCount)
         val waited = (resumed.single() - paused.single()).toDouble()
-        assertEquals(130.0 - waited, session.totalSeconds, 0.001)
+        // The wait is out, bar the steps that told it was moving again, which the new segment starts with.
+        assertTrue(session.totalSeconds in (130.0 - waited)..(130.0 - waited + 25.0), "${session.totalSeconds}")
+        // And the clock says what the saved track will.
+        val saved = TrackAnalyzer.analyze(Track(name = null, points = session.trace())).stats.totalDurationSeconds
+        assertEquals(saved, session.totalSeconds, 5.0)
         assertEquals(RecordingStatus.RECORDING, session.state().status)
     }
 
@@ -518,5 +523,51 @@ class RecordingSessionTest {
         now = 100_000
         assertNull(session.takeAutoPause())
         assertFalse(session.autoPaused)
+    }
+
+    @Test
+    fun `a stop and a start lose none of the distance`() {
+        fun distance(pauseBelow: Double?): Double {
+            val session = session().apply { autoPauseMps = pauseBelow }
+            var end = go(session, 0, 30, 0.0, walking)
+            end = go(session, 31, 90, end, 0.0)
+            go(session, 91, 130, end, walking)
+            return session.distanceMeters
+        }
+        val plain = distance(null)
+        assertEquals(plain, distance(limit), 5.0)
+        assertEquals(1, resumed.size)
+    }
+
+    @Test
+    fun `the line picks up where it was last still`() {
+        val session = session().apply { autoPauseMps = limit }
+        val end = go(session, 0, 30, 0.0, walking)
+        go(session, 31, 90, end, 0.0)
+        val events = mutableListOf<AutoPauseEvent>()
+        for (second in 91L..130L) {
+            now = second * 1_000
+            session.onFix(fix(second, end + walking * (second - 91)))
+            session.takeAutoPause()?.let { if (!it.paused) events += it }
+        }
+        val opening = events.single().opening
+        assertTrue(opening.isNotEmpty())
+        val first = opening.first()
+        assertTrue(first.time!! >= origin.plusSeconds(80), "starts at the last still re-stamp, not the pause")
+        assertEquals(fix(0, end).latitude, first.latitude, 0.0001)
+    }
+
+    @Test
+    fun `jitter while stopped does not read as moving again`() {
+        val session = session().apply { autoPauseMps = limit }
+        val end = go(session, 0, 30, 0.0, walking)
+        go(session, 31, 70, end, 0.0)
+        assertTrue(session.autoPaused)
+        for (second in 71L..140L) {
+            now = second * 1_000
+            session.onFix(fix(second, end + if (second % 2 == 0L) 6.0 else 0.0))
+            session.takeAutoPause()
+        }
+        assertTrue(session.autoPaused)
     }
 }

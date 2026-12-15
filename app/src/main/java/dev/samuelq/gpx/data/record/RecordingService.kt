@@ -262,10 +262,14 @@ class RecordingService : Service() {
         container.settingsRepository.settings.value.let {
             session.autoPauseMps = AutoPause.metersPerSecond(it.autoPauseLevel, it.units)
         }
-        session.onFix(fix)?.let { point ->
-            wal?.append(point)
+        val point = session.onFix(fix)
+        val event = session.takeAutoPause()
+        // On the way back the line starts where it was last still, before the point that returned it.
+        event?.opening?.forEach { wal?.append(it) }
+        point?.let { fixed ->
+            wal?.append(fixed)
             // Not for a continued track: the server already has its file, so it would ignore them.
-            container.partialSender.onPoint(point, session.activity, session.trackId.takeIf { continuingRow == null })
+            container.partialSender.onPoint(fixed, session.activity, session.trackId.takeIf { continuingRow == null })
             notifications.update(notificationContent())
             if (session.traceDue) {
                 publishTrace(session)
@@ -273,7 +277,7 @@ class RecordingService : Service() {
                 publish()
             }
         }
-        session.takeAutoPause()?.let { event ->
+        if (event != null) {
             event.closing?.let { wal?.append(it) }
             // Marked now, so a recovered file shows the break even if the app dies waiting.
             if (event.paused) wal?.appendBreak()

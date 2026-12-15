@@ -11,6 +11,7 @@ import dev.samuelq.gpx.core.model.TrackPointsBuilder
 import dev.samuelq.gpx.core.model.Waypoint
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.max
 
 /**
  * One recording's running numbers and route for the UI; the WAL is the record of truth.
@@ -81,10 +82,15 @@ internal class RecordingSession(private val clock: () -> Long) {
     /** Fix time in seconds since speed first fell below the limit. */
     private var belowSince: Double? = null
 
-    /** While auto-paused: where it stopped, the last moved-to position, and the distance since, unlogged. */
+    /**
+     * While auto-paused: where it stopped, and what the filter let through since, unlogged. A run of
+     * points at one place is kept as the latest of them, so the line picks up where it was last still.
+     */
     private var stoppedAt: TrackPoint? = null
-    private var shadowAnchor: TrackPoint? = null
-    private var shadowMeters = 0.0
+    private val shadow = ArrayList<TrackPoint>()
+
+    /** Fix seconds of the first reading since stopping; the speed isn't trusted before a few seconds of them. */
+    private var shadowSince = 0.0
 
     /** What the service has yet to write to the log after a fix. */
     private var autoPauseEvent: AutoPauseEvent? = null
@@ -140,25 +146,30 @@ internal class RecordingSession(private val clock: () -> Long) {
         val autoPause = autoPauseMps
         if (autoPaused) {
             if (autoPause != null && !movingAgain(point, at, autoPause)) return null
-            endAutoPause()
+            endAutoPause(point)
         }
         if (point != null) {
             untouched = false
-            if (startedAt == null) startedAt = clock()
-            val from = distanceFrom
-            if (from != null && isGap(from, point)) {
-                tracePoints.startSegment()
-            } else if (from != null) {
-                distanceMeters += haversineMeters(from, point)
-            }
-            distanceFrom = point
-            logged(point)
+            record(point)
         }
 
         speedWindow.add(at.toEpochMilli() / 1000.0, distanceMeters)
         currentSpeedMps = speedWindow.speedMps
         if (autoPause != null) checkAutoPause(at, autoPause)
         return point
+    }
+
+    /** Adds [point] to the line and its distance, with a break if signal was lost before it. */
+    private fun record(point: TrackPoint) {
+        if (startedAt == null) startedAt = clock()
+        val from = distanceFrom
+        if (from != null && isGap(from, point)) {
+            tracePoints.startSegment()
+        } else if (from != null) {
+            distanceMeters += haversineMeters(from, point)
+        }
+        distanceFrom = point
+        logged(point)
     }
 
     /** Takes what the last fix did to the auto-pause, to write to the log. */
@@ -186,46 +197,62 @@ internal class RecordingSession(private val clock: () -> Long) {
         speedWindow.reset()
         belowSince = null
         stoppedAt = lastPoint
-        shadowAnchor = lastPoint
-        shadowMeters = 0.0
+        shadow.clear()
+        lastPoint?.let(shadow::add)
+        shadowSince = seconds
     }
 
     /**
-     * Whether [point] says it is on the move again: the speed of what the filter lets through, unlogged,
-     * back over the limit's 1.5 times, or [AUTO_PAUSE_DRIFT_METERS] from where it stopped, so a slow
-     * stroll doesn't lose its distance.
+     * Whether [point] says it is on the move again: how far it is from where it stopped, over the last
+     * 10 s, back over the limit's 1.5 times, or [AUTO_PAUSE_DRIFT_METERS] away, so a slow stroll isn't lost.
+     * Net distance, so jitter out and back doesn't add up.
      */
     private fun movingAgain(point: TrackPoint?, at: Instant, limit: Double): Boolean {
+        val origin = stoppedAt ?: return true
         if (point != null) {
-            val anchor = shadowAnchor
-            if (anchor != null && (point.latitude != anchor.latitude || point.longitude != anchor.longitude)) {
-                shadowMeters += haversineMeters(anchor, point)
+            val last = shadow.lastOrNull()
+            if (last != null && last.latitude == point.latitude && last.longitude == point.longitude) {
+                shadow[shadow.lastIndex] = point
+            } else {
+                shadow += point
+                if (shadow.size > SHADOW_MAX) shadow.removeAt(0)
             }
-            shadowAnchor = point
         }
-        speedWindow.add(at.toEpochMilli() / 1000.0, shadowMeters)
-        val origin = stoppedAt
-        if (point != null && origin != null && haversineMeters(origin, point) >= AUTO_PAUSE_DRIFT_METERS) return true
+        val seconds = at.toEpochMilli() / 1000.0
+        val away = shadow.lastOrNull()?.let { haversineMeters(origin, it) } ?: 0.0
+        speedWindow.add(seconds, away)
+        if (point != null && away >= max(AUTO_PAUSE_DRIFT_METERS, 2 * (point.accuracyMeters ?: 0.0))) return true
         val speed = speedWindow.speedMps
-        return speed != null && speed >= limit * RESUME_FACTOR
+        return seconds - shadowSince >= RESUME_MIN_SECONDS && speed != null && speed >= limit * RESUME_FACTOR
     }
 
-    /** The clock carries on from where it stopped; the next point begins the segment the pause started. */
-    private fun endAutoPause() {
+    /**
+     * The clock carries on from where it stopped, less the walk that is about to be logged, and the line
+     * from where it was last still, so nothing between the stop and moving again is lost.
+     */
+    private fun endAutoPause(triggering: TrackPoint?) {
         autoPaused = false
+        val opening = shadow.toList()
         val from = pausedAt
-        if (from != null) startedAt = startedAt?.plus(clock() - from)
+        if (from != null) {
+            val first = opening.firstOrNull()?.time
+            val last = opening.lastOrNull()?.time
+            val replayed = if (first != null && last != null) Duration.between(first, last).toMillis() else 0L
+            startedAt = startedAt?.plus((clock() - from - replayed).coerceAtLeast(0))
+        }
         pausedAt = null
         clearAutoPause()
         speedWindow.reset()
-        autoPauseEvent = AutoPauseEvent(closing = null, paused = false)
+        // All but the point that triggered it, which the caller logs as usual.
+        val replay = if (triggering != null && opening.lastOrNull() === triggering) opening.dropLast(1) else opening
+        for (point in replay) record(point)
+        autoPauseEvent = AutoPauseEvent(closing = null, paused = false, opening = replay)
     }
 
     private fun clearAutoPause() {
         belowSince = null
         stoppedAt = null
-        shadowAnchor = null
-        shadowMeters = 0.0
+        shadow.clear()
     }
 
     /**
@@ -347,8 +374,19 @@ internal class RecordingSession(private val clock: () -> Long) {
 
         /** Walking away from where it stopped carries on whatever the speed, so slow steps are not lost. */
         const val AUTO_PAUSE_DRIFT_METERS = 25.0
+
+        /** A single jittery step over a couple of seconds reads as brisk, so the speed waits for this. */
+        const val RESUME_MIN_SECONDS = 8.0
+
+        /** Of unlogged points, which a café's worth of standing re-stamps would otherwise fill. */
+        const val SHADOW_MAX = 120
     }
 }
 
 /** The log's part in an auto-pause: the point that ends the segment, then its break; or just the way back. */
-internal class AutoPauseEvent(val closing: TrackPoint?, val paused: Boolean)
+internal class AutoPauseEvent(
+    val closing: TrackPoint?,
+    val paused: Boolean,
+    /** On the way back: the points from where it was last still, which come before the one that returned it. */
+    val opening: List<TrackPoint> = emptyList(),
+)
