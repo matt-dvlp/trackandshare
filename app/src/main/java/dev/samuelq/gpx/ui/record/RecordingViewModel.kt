@@ -61,6 +61,10 @@ class RecordingViewModel(
     val isGpsEnabled: Boolean get() = controller.isGpsEnabled
 
     fun start() = controller.start()
+
+    /** Adds another leg to the saved track [row]; Stop writes over it. */
+    fun continueTrack(row: Long) = controller.continueTrack(row)
+
     fun pause() = controller.pause()
     fun resume() = controller.resume()
     fun requestStop() = controller.requestStop()

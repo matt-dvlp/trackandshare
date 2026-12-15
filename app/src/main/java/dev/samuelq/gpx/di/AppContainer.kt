@@ -109,6 +109,11 @@ class AppContainer(context: Context) {
      * (which also gives another go to uploads the server refused for their credentials).
      */
     fun startUploads() {
+        // Tracks saved before the row kept the recording's id take their upload's, so they can be continued.
+        applicationScope.launch {
+            val uploads = workoutUploader.entries.value
+            trackRepository.adoptRecordingIds(uploads.mapValues { it.value.uuid })
+        }
         applicationScope.launch {
             sharingSettings.settings
                 .map { Triple(it.uploadEnabled, it.uploadUrl, it.uploadVersion) }

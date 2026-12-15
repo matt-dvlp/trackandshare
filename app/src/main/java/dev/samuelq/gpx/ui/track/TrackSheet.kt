@@ -115,6 +115,8 @@ class TrackActions(
     val onTrim: () -> Unit,
     val colorIndex: Int,
     val onColor: (Int) -> Unit,
+    /** Null unless the app recorded the track and nothing is being recorded; adds another leg to it. */
+    val onContinue: (() -> Unit)? = null,
 )
 
 /** A trim being set up on the sheet: [range] is the points kept, inclusive. */
@@ -826,6 +828,7 @@ private fun SheetTitle(
                 it.onDelete,
                 onTrim = it.onTrim,
                 onShow = it.onShow,
+                onContinue = it.onContinue,
             )
         }
         onClose?.let {

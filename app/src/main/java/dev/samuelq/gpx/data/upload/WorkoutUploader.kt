@@ -102,13 +102,22 @@ class WorkoutUploader(
     /** Cuts a wait between tries short: a kick means something changed, or the user asked. */
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
-    /** A recording was saved; [serverId] is what its live pings used, if they carried one. */
+    /**
+     * A recording was saved; [serverId] is what its live pings used, if they carried one. One saved
+     * again (a continued track) goes back in the queue under the id it has, whatever became of its
+     * last upload, so the server's copy is replaced by the longer one.
+     */
     fun enqueue(trackId: Long, serverId: String? = null) {
         if (!config().available) return
-        val added = change {
-            if (trackId in it) it else it + (trackId to UploadEntry(trackId, serverId ?: newId(), UploadStatus.QUEUED))
+        val moved = change { all ->
+            val entry = all[trackId]
+            when {
+                entry == null -> all + (trackId to UploadEntry(trackId, serverId ?: newId(), UploadStatus.QUEUED))
+                entry.status == UploadStatus.QUEUED -> all
+                else -> all + (trackId to entry.copy(status = UploadStatus.QUEUED))
+            }
         }
-        if (added) kick()
+        if (moved) kick()
     }
 
     /** The Retry button: any upload that isn't done or running goes back in the queue. */
@@ -229,7 +238,7 @@ class WorkoutUploader(
                 UploadResult.RETRY
             }
             when (result) {
-                UploadResult.OK -> setStatus(entry, UploadStatus.UPLOADED)
+                UploadResult.OK -> setStatusIfUploading(entry, UploadStatus.UPLOADED)
                 UploadResult.RETRY -> {
                     setStatus(entry, UploadStatus.QUEUED)
                     return false
@@ -247,9 +256,18 @@ class WorkoutUploader(
                     }
                     return true
                 }
-                UploadResult.TOO_BIG -> setStatus(entry, UploadStatus.TOO_BIG)
-                UploadResult.REJECTED -> setStatus(entry, UploadStatus.REJECTED)
+                UploadResult.TOO_BIG -> setStatusIfUploading(entry, UploadStatus.TOO_BIG)
+                UploadResult.REJECTED -> setStatusIfUploading(entry, UploadStatus.REJECTED)
             }
+        }
+    }
+
+    /** The answer for what was sent, unless the track was queued again meanwhile: that newer copy is still to go. */
+    private fun setStatusIfUploading(entry: UploadEntry, status: UploadStatus) {
+        change { all ->
+            val current = all[entry.trackId] ?: return@change all
+            if (current.status != UploadStatus.UPLOADING) return@change all
+            all + (entry.trackId to current.copy(status = status))
         }
     }
 

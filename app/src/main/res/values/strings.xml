@@ -218,6 +218,7 @@
     <!-- %1$s is the date, %2$s the time of the last point recorded. -->
     <string name="record_recovered_body">Last updated on %1$s at %2$s.</string>
     <string name="record_recovered_title">Unsaved recording</string>
+    <string name="record_continue_failed">Couldn\'t continue that track.</string>
     <string name="record_resume">Resume</string>
     <string name="record_resume_failed">Couldn\'t resume that recording.</string>
     <string name="record_resume_too_old">That recording stopped over an hour ago, so it can\'t be resumed.</string>
@@ -322,6 +323,7 @@
     <string name="track_keep_shown">Keep on map</string>
     <string name="track_loading">Reading track…</string>
     <string name="track_manage">Manage this track</string>
+    <string name="track_continue">Continue recording</string>
     <string name="track_trim">Trim</string>
     <string name="track_trimmed">Trimmed “%1$s”.</string>
     <string name="waypoint_deleted">Deleted a waypoint from “%1$s”.</string>

@@ -43,6 +43,14 @@ jobs:
           TS_KEY_ALIAS: ${{ secrets.TS_KEY_ALIAS }}
         run: ./gradlew --no-daemon :app:assembleRelease
 
+      - name: Keep the exported Room schemas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: app/schemas
+          if-no-files-found: ignore
+
       - name: Verify signature
         run: |
           APK=app/build/outputs/apk/release/app-release.apk

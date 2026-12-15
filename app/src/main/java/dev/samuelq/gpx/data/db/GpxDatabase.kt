@@ -8,10 +8,14 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [TrackEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    // 2: untimed tracks, without a start.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [
+        // 2: untimed tracks, without a start.
+        AutoMigration(from = 1, to = 2),
+        // 3: the recording's id, to continue it.
+        AutoMigration(from = 2, to = 3),
+    ],
 )
 abstract class GpxDatabase : RoomDatabase() {
 

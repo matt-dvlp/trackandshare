@@ -256,6 +256,20 @@ fun MapScreen(
         },
         say = ::say,
     )
+    // The track asked for, held while the location permission is asked for.
+    var pendingContinue by rememberSaveable { mutableStateOf<Long?>(null) }
+    val requestContinue = rememberLocationRequest(
+        LocationUse.Record,
+        isGpsEnabled = { recorder.isGpsEnabled },
+        onGranted = {
+            pendingContinue?.let { row ->
+                sayShare(sharing.startWithRecordingIfAuto())
+                recorder.continueTrack(row)
+            }
+            pendingContinue = null
+        },
+        say = ::say,
+    )
     val showLocation = rememberLocationRequest(
         LocationUse.Show,
         isGpsEnabled = { location.isGpsEnabled },
@@ -277,6 +291,7 @@ fun MapScreen(
     )
     LocationRationale(requestRecording)
     LocationRationale(requestResume)
+    LocationRationale(requestContinue)
     LocationRationale(requestSharing)
     LocationRationale(showLocation)
     if (shareDialog && sharingSettings.available) {
@@ -707,6 +722,8 @@ fun MapScreen(
             entity.category,
             entity.color,
             entity.visible,
+            entity.recordingId,
+            isRecording,
             screen,
         ) {
             TrackActions(
@@ -731,6 +748,15 @@ fun MapScreen(
                 onTrim = { screen.startTrim(focusedTrack.profile.points.size) },
                 colorIndex = entity.color.ordinal,
                 onColor = { viewModel.setColor(entity.id, it) },
+                // Only a track the app recorded has the id the server knows it by, and one recording at a time.
+                onContinue = if (entity.recordingId != null && !isRecording) {
+                    {
+                        pendingContinue = entity.id
+                        requestContinue()
+                    }
+                } else {
+                    null
+                },
             )
         }
     }

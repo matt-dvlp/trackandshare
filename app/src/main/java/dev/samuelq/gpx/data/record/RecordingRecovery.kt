@@ -9,6 +9,7 @@ import dev.samuelq.gpx.core.analysis.TrackAnalyzer
 import dev.samuelq.gpx.core.analysis.TrackProfile
 import dev.samuelq.gpx.core.model.Track
 import dev.samuelq.gpx.data.runCancellable
+import dev.samuelq.gpx.data.track.ContinueSource
 import dev.samuelq.gpx.data.track.TrackLabel
 import dev.samuelq.gpx.data.track.TrackRepository
 import dev.samuelq.gpx.data.track.asTrackName
@@ -131,6 +132,25 @@ class RecordingRecovery(
         }
     }
 
+    /**
+     * Puts [source], a saved track, into the live log for another leg, the track's row recorded in it
+     * so Stop, or a recovery, writes over that row. Anything already in the live log is claimed first.
+     * No age limit, unlike [reopen]: this is the same workout, not a crash to get over.
+     */
+    suspend fun seedContinuation(row: Long, source: ContinueSource): Boolean = lock.withLock {
+        withContext(io) {
+            moveAside { Interruption.UNSAVED }
+            if (liveLog.exists()) return@withContext false
+            runCatching {
+                RecordingWal.open(liveLog).use { wal ->
+                    wal.appendTrackId(source.recordingId)
+                    wal.appendContinues(row)
+                    wal.appendTrack(source.loaded.track, source.color.name, source.category.orEmpty())
+                }
+            }.onFailure { liveLog.delete() }.isSuccess
+        }
+    }
+
     /** Claimed recordings worth saving, oldest first; the rest are deleted. */
     suspend fun abandoned(): List<AbandonedRecording> = lock.withLock {
         withContext(io) {
@@ -176,10 +196,16 @@ class RecordingRecovery(
 
     /** A blank name leaves it unnamed. */
     suspend fun save(recording: AbandonedRecording, label: TrackLabel): Result<Long> = lock.withLock {
-        val trackId = withContext(io) { RecordingWal.trackId(recording.file) }
-        tracks.saveRecording(recording.track.labelled(label), recording.profile, trackId).onSuccess {
-            withContext(io) { recording.file.delete() }
+        val (trackId, row) = withContext(io) {
+            RecordingWal.trackId(recording.file) to RecordingWal.continuedRow(recording.file)
         }
+        val labelled = recording.track.labelled(label)
+        val saved = if (row != null && trackId != null) {
+            tracks.saveContinuation(row, labelled, recording.profile, trackId)
+        } else {
+            tracks.saveRecording(labelled, recording.profile, trackId)
+        }
+        saved.onSuccess { withContext(io) { recording.file.delete() } }
     }
 
     /** Deletes it once its undo lapses. */

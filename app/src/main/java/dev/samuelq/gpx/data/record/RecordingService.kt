@@ -57,6 +57,9 @@ class RecordingService : Service() {
     private var collection: Job? = null
     private var wal: RecordingWal? = null
 
+    /** The saved track this recording carries on, which Stop writes over; null for a recording of its own. */
+    private var continuingRow: Long? = null
+
     /** Keeps the duration moving between fixes. */
     private var ticker: Job? = null
 
@@ -90,7 +93,10 @@ class RecordingService : Service() {
         scope.launch {
             commands.withLock {
                 when (action) {
-                    ACTION_START -> start(resume = intent.getStringExtra(EXTRA_RESUME))
+                    ACTION_START -> start(
+                        resume = intent.getStringExtra(EXTRA_RESUME),
+                        continueRow = intent.getLongExtra(EXTRA_CONTINUE, NO_ROW).takeIf { it != NO_ROW },
+                    )
                     ACTION_PAUSE -> pause()
                     ACTION_RESUME -> resume()
                     ACTION_HOLD -> hold()
@@ -110,8 +116,11 @@ class RecordingService : Service() {
         return START_STICKY
     }
 
-    /** [resume] names a claimed log to carry on rather than starting afresh. */
-    private suspend fun start(resume: String?) {
+    /**
+     * [resume] names a claimed log to carry on rather than starting afresh. [continueRow] is a saved
+     * track to add another leg to, which Stop then writes over instead of adding a track.
+     */
+    private suspend fun start(resume: String?, continueRow: Long?) {
         if (session != null) return
         session = RecordingSession(clock = SystemClock::elapsedRealtime)
 
@@ -130,6 +139,11 @@ class RecordingService : Service() {
 
         val recovery = container.recordingRecovery
         cancelInterrupted()
+        val continuing = continueRow?.let { container.trackRepository.forContinuing(it) }
+        if (continueRow != null && continuing == null) {
+            abandon(R.string.record_continue_failed)
+            return
+        }
         val resumed = if (resume != null) {
             when (val reopened = recovery.reopen(resume)) {
                 is Reopened.Resumed -> reopened.recording
@@ -144,6 +158,13 @@ class RecordingService : Service() {
                     return
                 }
             }
+        } else if (continuing != null && continueRow != null) {
+            // The saved track goes into the live log, so a crash from here on can be recovered, and carried on, too.
+            if (!recovery.seedContinuation(continueRow, continuing)) {
+                abandon(R.string.record_start_failed)
+                return
+            }
+            null
         } else if (!recovery.claim()) {
             // Set aside any unsaved recording for recovery so this one starts from an empty log.
             abandon(R.string.record_start_failed)
@@ -152,9 +173,10 @@ class RecordingService : Service() {
             null
         }
 
-        // A resumed recording keeps the id its log already has; a fresh one gets its own, first line after the format.
-        val existingId = resumed?.let { RecordingWal.trackId(recovery.liveLog) }
+        // A resumed or continued recording keeps the id it has; a fresh one gets its own, as the log's first line.
+        val existingId = if (resumed != null) RecordingWal.trackId(recovery.liveLog) else continuing?.recordingId
         wal = RecordingWal.open(recovery.liveLog)
+        continuingRow = RecordingWal.continuedRow(recovery.liveLog)
         val trackId = existingId ?: UUID.randomUUID().toString().also { wal?.appendTrackId(it) }
         session?.trackId = trackId
         if (resumed != null) {
@@ -162,13 +184,24 @@ class RecordingService : Service() {
             wal?.appendBreak()
             session?.continueFrom(resumed.track, resumed.profile.stats.distanceMeters, System.currentTimeMillis())
             session?.let(::publishTrace)
+        } else if (continuing != null) {
+            // The seeded log already ends in a break, so nothing spans the time between the legs.
+            session?.continueFrom(
+                continuing.loaded.track,
+                continuing.loaded.profile.stats.distanceMeters,
+                System.currentTimeMillis(),
+            )
+            session?.let(::publishTrace)
         }
         // Fixed now, so recolouring other tracks mid-recording doesn't move it; a resumed one keeps its own.
-        val color = resumed?.track?.displayColor?.let(RouteColor::ofGarmin) ?: container.trackRepository.nextColor()
+        val color = resumed?.track?.displayColor?.let(RouteColor::ofGarmin)
+            ?: continuing?.color
+            ?: container.trackRepository.nextColor()
         setColor(color.ordinal)
         // A resumed one keeps its own; else what the last recording was, so a repeat outing needs no tap.
         setActivity(
             resumed?.track?.type?.takeIf(String::isNotBlank)
+                ?: continuing?.category?.takeIf(String::isNotBlank)
                 ?: container.settingsRepository.lastRecordingCategory.value?.takeIf(String::isNotBlank)
                 ?: ActivityPresets.DEFAULT.name,
         )
@@ -204,6 +237,7 @@ class RecordingService : Service() {
 
     private fun finish() {
         session = null
+        continuingRow = null
         container.partialSender.clear()
         ticker?.cancel()
         ticker = null
@@ -228,7 +262,8 @@ class RecordingService : Service() {
         val session = session ?: return
         session.onFix(fix)?.let { point ->
             wal?.append(point)
-            container.partialSender.onPoint(point, session.activity, session.trackId)
+            // Not for a continued track: the server already has its file, so it would ignore them.
+            container.partialSender.onPoint(point, session.activity, session.trackId.takeIf { continuingRow == null })
             notifications.update(notificationContent())
             if (session.traceDue) {
                 publishTrace(session)
@@ -356,7 +391,13 @@ class RecordingService : Service() {
                 return
             }
             val trackId = RecordingWal.trackId(log.file)
-            container.trackRepository.saveRecording(track.labelled(label), profile, trackId).fold(
+            val row = RecordingWal.continuedRow(log.file)
+            val saved = if (row != null && trackId != null) {
+                container.trackRepository.saveContinuation(row, track.labelled(label), profile, trackId)
+            } else {
+                container.trackRepository.saveRecording(track.labelled(label), profile, trackId)
+            }
+            saved.fold(
                 onSuccess = {
                     log.file.delete()
                     controller.emit(RecordingEvent.Saved(it))
@@ -418,6 +459,8 @@ class RecordingService : Service() {
         internal const val EXTRA_COLOR = "color"
         internal const val EXTRA_ACTIVITY = "activity"
         internal const val EXTRA_RESUME = "resume"
+        internal const val EXTRA_CONTINUE = "continue_row"
+        private const val NO_ROW = -1L
 
         private const val TAG = "RecordingService"
 

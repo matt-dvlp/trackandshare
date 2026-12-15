@@ -50,6 +50,31 @@ interface TrackDao {
         place()
     }
 
+    /** A continued recording's row, whole: summary, label and colour, then [place] before committing. */
+    @Transaction
+    suspend fun replace(
+        summary: SummaryUpdate,
+        name: String?,
+        category: String?,
+        color: RouteColor,
+        at: Long,
+        place: () -> Unit,
+    ) {
+        setSummary(summary)
+        setLabel(summary.id, name, category, color, at)
+        place()
+    }
+
+    @Query(
+        "UPDATE tracks SET trackName = :name, category = :category, color = :color, " +
+            "lastOpenedAtEpochMillis = :at WHERE id = :id",
+    )
+    suspend fun setLabel(id: Long, name: String?, category: String?, color: RouteColor, at: Long)
+
+    /** Gives a track recorded before the id was kept the one its upload has, if it has none. */
+    @Query("UPDATE tracks SET recordingId = :recordingId WHERE id = :id AND recordingId IS NULL")
+    suspend fun adoptRecordingId(id: Long, recordingId: String)
+
     @Query("UPDATE tracks SET trackName = :name WHERE id = :id")
     suspend fun setTrackName(id: Long, name: String?)
 

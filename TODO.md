@@ -1,5 +1,6 @@
 # Track & Share: to do
 
+- Live partial workout during a continued track's second leg (asked about 2026-12-15, left out on purpose): the server skips a uuid whose final GPX is in the inbox, so `ts_partial_run` (gym) would have to merge the final plus the newer pings, and the app (`RecordingService`, `partialSender.onPoint`) would stop passing a null id when continuing. Also: the recording sheet's elapsed time includes the gap between legs.
 - Adaptive live interval (faster when moving, slower when still). First version = a fixed choice of 1/2/5/15/30/60 min. (decided 2026-12-15)
 - Off-route warning when following an imported track (small add-on; upstream has no routing on purpose).
 - F-Droid wording: README, FAQ and fastlane descriptions updated in step 4 ("can send data to your own server if you choose"). F-Droid may also want an anti-feature note for the optional network use.

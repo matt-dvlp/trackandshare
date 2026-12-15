@@ -29,6 +29,12 @@ data class TrackEntity(
 
     /** Null is uncategorised. */
     val category: String? = null,
+
+    /**
+     * What the app's recording of this track was called when it started, and goes by on the user's server.
+     * Null for an imported one, or one recorded before 2026-12-15 and never uploaded; neither can be continued.
+     */
+    val recordingId: String? = null,
 ) {
     val bounds: GeoBounds get() = summary.bounds
 

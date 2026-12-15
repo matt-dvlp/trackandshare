@@ -27,6 +27,7 @@ import java.util.zip.CRC32
  * C,<Garmin colour name>*<crc>                                 the line's colour; the last holds
  * A,<base64 activity>*<crc>                                    the activity (the GPX type); the last holds
  * T,<uuid>*<crc>                                              the id the server knows it by; the first holds
+ * R,<row id>*<crc>                                             the saved track this carries on; the first holds
  * ```
  *
  * The CRC-32 of the line before the `*` drops one a power cut tore or storage corrupted.
@@ -35,38 +36,64 @@ import java.util.zip.CRC32
  */
 class RecordingWal private constructor(val file: File, private val writer: BufferedWriter) : Closeable {
 
-    fun append(point: TrackPoint) {
+    fun append(point: TrackPoint, flush: Boolean = true) {
         val elevation = point.elevation?.toString() ?: ""
         val accuracy = point.accuracyMeters?.toString() ?: ""
-        writeLine("${point.time?.toEpochMilli() ?: 0},${point.latitude},${point.longitude},$elevation,$accuracy")
+        writeLine(
+            "${point.time?.toEpochMilli() ?: 0},${point.latitude},${point.longitude},$elevation,$accuracy",
+            flush,
+        )
     }
 
     fun appendBreak() = writeLine(BREAK)
 
-    fun appendWaypoint(waypoint: Waypoint) {
+    fun appendWaypoint(waypoint: Waypoint, flush: Boolean = true) {
         val point = waypoint.point
         val elevation = point.elevation?.toString() ?: ""
         val name = waypoint.name
             ?.let { Base64.getEncoder().encodeToString(it.toByteArray(Charsets.UTF_8)) }
             ?: ""
-        writeLine("$WAYPOINT,${point.time?.toEpochMilli() ?: 0},${point.latitude},${point.longitude},$elevation,$name")
+        writeLine(
+            "$WAYPOINT,${point.time?.toEpochMilli() ?: 0},${point.latitude},${point.longitude},$elevation,$name",
+            flush,
+        )
     }
 
-    fun appendColor(garminName: String) = writeLine("$COLOR_PREFIX$garminName")
+    fun appendColor(garminName: String, flush: Boolean = true) = writeLine("$COLOR_PREFIX$garminName", flush)
 
     /** Blank clears it. Base64, as a free-text name may hold commas. */
-    fun appendActivity(name: String) {
+    fun appendActivity(name: String, flush: Boolean = true) {
         val encoded = Base64.getEncoder().encodeToString(name.toByteArray(Charsets.UTF_8))
-        writeLine("$ACTIVITY_PREFIX$encoded")
+        writeLine("$ACTIVITY_PREFIX$encoded", flush)
     }
 
     /** The id this recording goes by on the user's server (live pings and the final upload). */
     fun appendTrackId(id: String) = writeLine("$TRACK_PREFIX$id")
 
-    private fun writeLine(line: String) {
+    /** The saved track (its row) this recording carries on; Stop writes over it rather than adding another. */
+    fun appendContinues(row: Long) = writeLine("$ROW_PREFIX$row")
+
+    /**
+     * Writes what [track] holds as a log would have: its segments (a break between each, and one after, for
+     * the gap before what comes next), waypoints, [colorName] and [activity]. One flush, not one a line.
+     */
+    fun appendTrack(track: Track, colorName: String, activity: String) {
+        val points = track.points
+        for (segment in 0 until points.segmentCount) {
+            if (segment > 0) writeLine(BREAK, flush = false)
+            for (i in points.segmentStart(segment) until points.segmentEnd(segment)) append(points[i], flush = false)
+        }
+        writeLine(BREAK, flush = false)
+        track.waypoints.forEach { appendWaypoint(it, flush = false) }
+        appendColor(colorName, flush = false)
+        appendActivity(activity, flush = false)
+        writer.flush()
+    }
+
+    private fun writeLine(line: String, flush: Boolean = true) {
         writer.write("$line$CHECK${checksum(line)}")
         writer.newLine()
-        writer.flush()
+        if (flush) writer.flush()
     }
 
     override fun close() = writer.close()
@@ -78,6 +105,7 @@ class RecordingWal private constructor(val file: File, private val writer: Buffe
         private const val COLOR_PREFIX = "C,"
         private const val ACTIVITY_PREFIX = "A,"
         private const val TRACK_PREFIX = "T,"
+        private const val ROW_PREFIX = "R,"
         private const val VERSION_PREFIX = "V,"
         private const val VERSION = 1
         private const val CHECK = '*'
@@ -111,6 +139,21 @@ class RecordingWal private constructor(val file: File, private val writer: Buffe
                         .firstOrNull { it.startsWith(TRACK_PREFIX) }
                         ?.removePrefix(TRACK_PREFIX)
                         ?.takeIf { runCatching { UUID.fromString(it) }.isSuccess && it == it.lowercase() }
+                }
+            } catch (_: IOException) {
+                null
+            }
+        }
+
+        /** The saved track's row this log carries on, or null for a recording of its own. */
+        fun continuedRow(file: File): Long? {
+            if (!file.exists()) return null
+            return try {
+                file.useLines { lines ->
+                    lines.mapNotNull { verified(it.trim()) }
+                        .firstOrNull { it.startsWith(ROW_PREFIX) }
+                        ?.removePrefix(ROW_PREFIX)
+                        ?.toLongOrNull()
                 }
             } catch (_: IOException) {
                 null

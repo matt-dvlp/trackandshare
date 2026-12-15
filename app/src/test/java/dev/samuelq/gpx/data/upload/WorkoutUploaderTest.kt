@@ -4,9 +4,11 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 class WorkoutUploaderTest {
@@ -94,6 +96,50 @@ class WorkoutUploaderTest {
         uploader.enqueue(7)
         advanceUntilIdle()
         assertEquals(1, sent.size)
+    }
+
+    @Test
+    fun `a track saved again goes back in the queue under the id it has`() = runTest {
+        val uploader = uploader(this)
+        uploader.enqueue(7, "recording-a")
+        advanceUntilIdle()
+        assertEquals(UploadStatus.UPLOADED, uploader.entries.value.getValue(7).status)
+
+        uploader.enqueue(7, "recording-a")
+        advanceUntilIdle()
+        assertEquals(2, sent.size)
+        assertEquals(listOf("recording-a", "recording-a"), sent.map { it.uuid })
+        assertEquals(UploadStatus.UPLOADED, uploader.entries.value.getValue(7).status)
+    }
+
+    @Test
+    fun `saved again while the last copy is being sent, the newer copy still goes`() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val slow = WorkoutTransport { url, token, uuid, offset, _ ->
+            sent += Sent(url, token, uuid, offset)
+            if (sent.size == 1) release.await()
+            UploadResult.OK
+        }
+        val uploader = WorkoutUploader(
+            store = store,
+            transport = slow,
+            source = source,
+            config = { config },
+            scope = this,
+            newId = { "id-${nextId++}" },
+            offsetMinutes = { 480 },
+            backoffMillis = listOf(1_000L, 2_000L),
+        )
+        uploader.enqueue(7, "recording-a")
+        runCurrent()
+        assertEquals(UploadStatus.UPLOADING, uploader.entries.value.getValue(7).status)
+
+        uploader.enqueue(7, "recording-a")
+        release.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(2, sent.size)
+        assertEquals(UploadStatus.UPLOADED, uploader.entries.value.getValue(7).status)
     }
 
     @Test

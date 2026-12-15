@@ -68,6 +68,57 @@ class RecordingWalTest {
     }
 
     @Test
+    fun `a saved track seeds a log that reads back as it was, with a gap before what comes next`() {
+        val first = File(dir, "first.wal")
+        RecordingWal.open(first).use { wal ->
+            wal.append(TrackPoint(51.5, -0.1, 12.5, at))
+            wal.append(TrackPoint(51.6, -0.2, 13.0, at.plusSeconds(30)))
+            wal.appendBreak()
+            wal.append(TrackPoint(51.7, -0.3, 14.0, at.plusSeconds(90)))
+            wal.appendWaypoint(Waypoint(TrackPoint(51.55, -0.15, 20.0, at.plusSeconds(5)), "Top"))
+        }
+        val saved = assertNotNull(RecordingWal.recover(first))
+
+        val seeded = walFile()
+        val id = "3f2b8c1e-5d4a-4e6f-9a7b-0c1d2e3f4a5b"
+        RecordingWal.open(seeded).use { wal ->
+            wal.appendTrackId(id)
+            wal.appendContinues(42)
+            wal.appendTrack(saved, "Blue", "Running")
+        }
+        assertEquals(id, RecordingWal.trackId(seeded))
+        assertEquals(42L, RecordingWal.continuedRow(seeded))
+
+        // The new leg's points go after it, and start a segment of their own.
+        RecordingWal.open(seeded).use { it.append(TrackPoint(51.8, -0.4, 15.0, at.plusSeconds(7_200))) }
+        val again = assertNotNull(RecordingWal.recover(seeded))
+        assertEquals(4, again.points.size)
+        assertContentEquals(intArrayOf(0, 2, 3), again.points.segmentStarts())
+        assertEquals(saved.points[2], again.points[2])
+        assertEquals(saved.waypoints, again.waypoints)
+        assertEquals("Blue", again.displayColor)
+        assertEquals("Running", again.type)
+    }
+
+    @Test
+    fun `a log of its own continues no row, and a torn or odd row line is ignored`() {
+        val file = walFile()
+        RecordingWal.open(file).use { wal ->
+            wal.appendTrackId("3f2b8c1e-5d4a-4e6f-9a7b-0c1d2e3f4a5b")
+            wal.append(TrackPoint(51.5, -0.1, 12.5, at))
+        }
+        assertNull(RecordingWal.continuedRow(file))
+        file.appendText("R,notanumber*00000000\n")
+        file.appendText("R,7\n")
+        assertNull(RecordingWal.continuedRow(file))
+        assertNull(RecordingWal.continuedRow(File(dir, "missing.wal")))
+        // And a log that has one still recovers its points.
+        RecordingWal.open(file).use { it.appendContinues(9) }
+        assertEquals(9L, RecordingWal.continuedRow(file))
+        assertEquals(1, assertNotNull(RecordingWal.recover(file)).points.size)
+    }
+
+    @Test
     fun `a torn or odd track id line is ignored`() {
         val file = walFile()
         RecordingWal.open(file).use { it.appendTrackId("not-a-uuid") }

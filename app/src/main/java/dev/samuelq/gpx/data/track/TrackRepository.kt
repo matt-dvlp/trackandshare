@@ -212,6 +212,7 @@ class TrackRepository(
                     name = typed.name,
                     category = typed.type,
                     color = typed.displayColor?.let(RouteColor::ofGarmin),
+                    recordingId = serverId,
                 )
                 insert(entity, staged, typed)
                     .also { settings.setLastRecordingCategory(typed.type) }
@@ -220,6 +221,62 @@ class TrackRepository(
                 staged.delete()
             }
         }.recoverFailure()
+    }
+
+    /**
+     * What continuing track [id] needs, or null if it isn't one the app recorded (it has no
+     * recording id) or is gone or unreadable.
+     */
+    suspend fun forContinuing(id: Long): ContinueSource? = withContext(io) {
+        runCancellable {
+            val entity = entity(id)
+            entity.recordingId?.let { ContinueSource(load(entity), it, entity.color, entity.category) }
+        }.getOrNull()
+    }
+
+    /**
+     * Writes a continued recording over track [id], the same workout: its file, summary, colour
+     * and category, and its name unless [track] brings another. Returns [id]. If the row went
+     * meanwhile (deleted while recording on) it is saved as a new one under the same [recordingId],
+     * so the server's copy is still the one replaced.
+     */
+    suspend fun saveContinuation(
+        id: Long,
+        track: Track,
+        analyzed: TrackProfile?,
+        recordingId: String,
+    ): Result<Long> = withContext(io) {
+        val entity = dao.byId(id)?.takeIf { it.id !in pendingDelete.value }
+            ?: return@withContext saveRecording(track, analyzed, recordingId)
+        runCancellable {
+            val typed = track.copy(type = categoryAsSpelt(track.type, except = listOf(id)))
+            val file = fileOf(entity)
+            val staged = stagedFile()
+            try {
+                writeAtomically(staged) { writer.write(typed, it) }
+                // Parsed back, so the cache holds the written precision, as a trim's does.
+                val written = parse(staged.inputStream(), staged.name)
+                val profile = TrackAnalyzer.analyze(written)
+                dao.replace(
+                    summary = summaryUpdate(id, written, profile),
+                    name = typed.name ?: entity.trackName,
+                    category = typed.type,
+                    color = typed.displayColor?.let(RouteColor::ofGarmin) ?: entity.color,
+                    at = System.currentTimeMillis(),
+                ) { moveInto(staged, file) }
+                cache.write(id, file, written)
+                settings.setLastRecordingCategory(typed.type)
+                runCatching { onRecordingSaved?.invoke(id, recordingId) }
+                id
+            } finally {
+                staged.delete()
+            }
+        }.recoverFailure()
+    }
+
+    /** Tracks recorded before the id was kept get the one their upload has; the rest are left. */
+    suspend fun adoptRecordingIds(ids: Map<Long, String>) = withContext(io) {
+        ids.forEach { (id, recordingId) -> dao.adoptRecordingId(id, recordingId) }
     }
 
     /** Writes tracks into the SAF folder [tree] under [names]. Returns how many landed. */
@@ -523,12 +580,14 @@ class TrackRepository(
         name: String?,
         category: String?,
         color: RouteColor? = null,
+        recordingId: String? = null,
     ) = TrackEntity(
         color = color ?: leastUsed(dao.colorUsage()),
         trackName = name,
         lastOpenedAtEpochMillis = System.currentTimeMillis(),
         summary = summaryOf(track, profile),
         category = category,
+        recordingId = recordingId,
     )
 
     private fun summaryUpdate(id: Long, track: Track, profile: TrackProfile) =
@@ -593,6 +652,14 @@ class TrackRepository(
         }
     }
 }
+
+/** A saved track opened for another leg: what it was, which the new leg is added to. */
+class ContinueSource(
+    val loaded: LoadedTrack,
+    val recordingId: String,
+    val color: RouteColor,
+    val category: String?,
+)
 
 /** The colour fewest visible tracks use, then fewest overall, then the first. */
 internal fun leastUsed(usage: List<ColorUse>): RouteColor {

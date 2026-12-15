@@ -36,6 +36,8 @@ fun TrackMenu(
     /** On the map only, where the charts to trim against are. */
     onTrim: (() -> Unit)? = null,
     onShow: (() -> Unit)? = null,
+    /** On the map only, for a track the app recorded, while nothing is being recorded. */
+    onContinue: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
 
@@ -66,8 +68,9 @@ fun TrackMenu(
             DropdownMenu(expanded = true, onDismissRequest = { open = false }) {
                 // The map's own first, apart from what the list's menu has too.
                 onShow?.let { Item(R.string.track_keep_shown, it) } ?: onHide?.let { Item(R.string.track_hide, it) }
+                onContinue?.let { Item(R.string.track_continue, it) }
                 onTrim?.let { Item(R.string.track_trim, it) }
-                if (onShow != null || onHide != null || onTrim != null) HorizontalDivider()
+                if (onShow != null || onHide != null || onTrim != null || onContinue != null) HorizontalDivider()
                 Item(R.string.action_rename, onRename)
                 Item(R.string.action_categorize, onCategorize)
                 Item(R.string.library_share, onShare)

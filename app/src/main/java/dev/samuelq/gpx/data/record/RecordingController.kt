@@ -113,6 +113,11 @@ class RecordingController(context: Context, private val locationSource: Location
         putExtra(RecordingService.EXTRA_RESUME, recording.file.name)
     }
 
+    /** Adds another leg to the saved track [row], which Stop then writes over. */
+    fun continueTrack(row: Long) = send(RecordingService.ACTION_START) {
+        putExtra(RecordingService.EXTRA_CONTINUE, row)
+    }
+
     /** Asks first, holding the recording where it is; nothing stops until [stop] or [discard]. */
     fun requestStop() {
         if (_state.value !is RecordingState.Active || _stopRequested.value) return
