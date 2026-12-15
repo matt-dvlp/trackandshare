@@ -84,8 +84,8 @@ class TrackRepository(
      */
     private val pendingDelete = MutableStateFlow<Set<Long>>(emptySet())
 
-    /** Told of each recording once it is saved (its row id), for the upload queue. Never fails a save. */
-    var onRecordingSaved: ((Long) -> Unit)? = null
+    /** Told of each recording once it is saved (its row id and server id), for the upload queue. Never fails a save. */
+    var onRecordingSaved: ((id: Long, serverId: String?) -> Unit)? = null
 
     /** Told of the rows a delete removed for good. */
     var onDeleted: ((List<Long>) -> Unit)? = null
@@ -192,8 +192,13 @@ class TrackRepository(
      * Writes a finished recording as GPX and indexes it. Returns the new row id.
      *
      * @param analyzed the profile of this exact [track], if already computed.
+     * @param serverId what live pings called this recording, so its upload replaces them; null makes a new one.
      */
-    suspend fun saveRecording(track: Track, analyzed: TrackProfile? = null): Result<Long> = withContext(io) {
+    suspend fun saveRecording(
+        track: Track,
+        analyzed: TrackProfile? = null,
+        serverId: String? = null,
+    ): Result<Long> = withContext(io) {
         runCancellable {
             val profile = analyzed ?: TrackAnalyzer.analyze(track)
             val typed = track.copy(type = categoryAsSpelt(track.type))
@@ -210,7 +215,7 @@ class TrackRepository(
                 )
                 insert(entity, staged, typed)
                     .also { settings.setLastRecordingCategory(typed.type) }
-                    .also { id -> runCatching { onRecordingSaved?.invoke(id) } }
+                    .also { id -> runCatching { onRecordingSaved?.invoke(id, serverId) } }
             } finally {
                 staged.delete()
             }

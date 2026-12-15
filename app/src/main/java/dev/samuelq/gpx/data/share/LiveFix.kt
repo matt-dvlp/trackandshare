@@ -19,6 +19,8 @@ data class LiveFix(
     val batteryPercent: Int? = null,
     /** The recording's activity while one runs; null otherwise. */
     val activity: String? = null,
+    /** The recording's id on the server, only when the user asked for a partial workout online. */
+    val track: String? = null,
 ) {
     /**
      * The request body. Fixed format, written by hand so no library is needed: unknown or
@@ -37,6 +39,11 @@ data class LiveFix(
         if (!activity.isNullOrBlank()) {
             append(",\"activity\":\"")
             escape(activity.trim())
+            append('"')
+        }
+        if (!track.isNullOrBlank()) {
+            append(",\"track\":\"")
+            escape(track.trim())
             append('"')
         }
         append('}')

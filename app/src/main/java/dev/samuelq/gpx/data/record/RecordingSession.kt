@@ -56,6 +56,9 @@ internal class RecordingSession(private val clock: () -> Long) {
     /** What is being done, saved as the track's category; changeable at any time. Blank is none. */
     var activity = ""
 
+    /** What the user's server knows this recording by; set once at the start. */
+    var trackId: String? = null
+
     /** Set by the service as the provider goes and comes back. */
     var locationOff = false
 
@@ -209,6 +212,7 @@ internal class RecordingSession(private val clock: () -> Long) {
         locationOff = locationOff,
         colorSlot = colorSlot,
         activity = activity,
+        trackId = trackId,
     )
 
     private companion object {

@@ -38,6 +38,8 @@ data class SharingSettings(
     val hasUploadToken: Boolean = false,
     /** Counts every change to the upload's address, token or switch, so a refused upload tries again. */
     val uploadVersion: Int = 0,
+    /** Live pings carry the recording's id, so the server can build the workout while it is still going. */
+    val partialWorkout: Boolean = false,
 ) {
     /** Sharing can be started: on, with a web address to send to. */
     val available: Boolean get() = liveEnabled && isHttpsUrl(liveUrl)
@@ -100,6 +102,8 @@ class SharingSettingsRepository(context: Context) {
     /** For the editor and the uploader only. */
     fun uploadToken(): String = secrets.getString(KEY_UPLOAD_TOKEN, null).orEmpty()
 
+    fun setPartialWorkout(on: Boolean) = update { putBoolean(KEY_PARTIAL, on) }
+
     private fun SharedPreferences.Editor.bumpUploadVersion() {
         putInt(KEY_UPLOAD_VERSION, prefs.getInt(KEY_UPLOAD_VERSION, 0) + 1)
     }
@@ -131,6 +135,7 @@ class SharingSettingsRepository(context: Context) {
         uploadUrl = prefs.getString(KEY_UPLOAD_URL, null).orEmpty(),
         hasUploadToken = secrets.getString(KEY_UPLOAD_TOKEN, null).isNullOrBlank().not(),
         uploadVersion = prefs.getInt(KEY_UPLOAD_VERSION, 0),
+        partialWorkout = prefs.getBoolean(KEY_PARTIAL, false),
     )
 
     private companion object {
@@ -147,5 +152,6 @@ class SharingSettingsRepository(context: Context) {
         const val KEY_UPLOAD_URL = "upload_url"
         const val KEY_UPLOAD_TOKEN = "upload_token"
         const val KEY_UPLOAD_VERSION = "upload_version"
+        const val KEY_PARTIAL = "partial_workout"
     }
 }

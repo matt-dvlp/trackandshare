@@ -15,6 +15,7 @@ import dev.samuelq.gpx.data.track.RouteColor
 import dev.samuelq.gpx.data.track.TrackLabel
 import java.io.IOException
 import java.time.Instant
+import java.util.UUID
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -151,7 +152,11 @@ class RecordingService : Service() {
             null
         }
 
+        // A resumed recording keeps the id its log already has; a fresh one gets its own, first line after the format.
+        val existingId = resumed?.let { RecordingWal.trackId(recovery.liveLog) }
         wal = RecordingWal.open(recovery.liveLog)
+        val trackId = existingId ?: UUID.randomUUID().toString().also { wal?.appendTrackId(it) }
+        session?.trackId = trackId
         if (resumed != null) {
             // Lost signal: a new segment, so nothing spans the gap.
             wal?.appendBreak()
@@ -345,7 +350,8 @@ class RecordingService : Service() {
                 )
                 return
             }
-            container.trackRepository.saveRecording(track.labelled(label), profile).fold(
+            val trackId = RecordingWal.trackId(log.file)
+            container.trackRepository.saveRecording(track.labelled(label), profile, trackId).fold(
                 onSuccess = {
                     log.file.delete()
                     controller.emit(RecordingEvent.Saved(it))

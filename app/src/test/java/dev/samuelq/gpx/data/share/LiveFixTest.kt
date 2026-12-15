@@ -27,6 +27,14 @@ class LiveFixTest {
     }
 
     @Test
+    fun `adds the track id last, only when there is one`() {
+        val id = "3f2b8c1e-5d4a-4e6f-9a7b-0c1d2e3f4a5b"
+        assertEquals(true, full.copy(track = id).toJson().endsWith(""","activity":"Hiking","track":"$id"}"""))
+        assertEquals(false, full.toJson().contains("track"))
+        assertEquals(false, full.copy(track = " ").toJson().contains("track"))
+    }
+
+    @Test
     fun `leaves out what is unknown`() {
         val json = LiveFix(latitude = 1.0, longitude = -2.0, timeMillis = 5L).toJson()
         assertEquals("""{"kind":"live","lat":1,"lon":-2,"time":5}""", json)

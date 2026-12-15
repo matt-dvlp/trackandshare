@@ -433,6 +433,9 @@
     <string name="settings_upload_token">Token</string>
     <string name="settings_upload_token_explanation">Sent as a bearer token with each upload. Stored on this phone only.</string>
 
+    <string name="settings_upload_partial">Also build a partial workout online</string>
+    <string name="settings_upload_partial_explanation">While sharing, each position also carries this recording\'s id, so your server can show the workout as it goes. The finished upload then replaces it. Off by default.</string>
+
     <string name="upload_queued">Waiting to upload</string>
     <string name="upload_uploading">Uploading…</string>
     <string name="upload_uploaded">Uploaded to your server</string>

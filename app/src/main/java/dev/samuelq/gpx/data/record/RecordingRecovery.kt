@@ -176,7 +176,8 @@ class RecordingRecovery(
 
     /** A blank name leaves it unnamed. */
     suspend fun save(recording: AbandonedRecording, label: TrackLabel): Result<Long> = lock.withLock {
-        tracks.saveRecording(recording.track.labelled(label), recording.profile).onSuccess {
+        val trackId = withContext(io) { RecordingWal.trackId(recording.file) }
+        tracks.saveRecording(recording.track.labelled(label), recording.profile, trackId).onSuccess {
             withContext(io) { recording.file.delete() }
         }
     }

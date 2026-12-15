@@ -38,6 +38,12 @@ internal fun UploadSection(viewModel: SettingsViewModel) {
         ),
         onClick = { editing = UploadField.Token },
     )
+    SwitchRow(
+        title = stringResource(R.string.settings_upload_partial),
+        explanation = stringResource(R.string.settings_upload_partial_explanation),
+        checked = settings.partialWorkout,
+        onCheckedChange = viewModel::setPartialWorkout,
+    )
 
     when (editing) {
         UploadField.Url -> TextDialog(

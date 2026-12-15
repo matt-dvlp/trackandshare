@@ -126,9 +126,10 @@ class SharingService : Service() {
         }
     }
 
-    /** The position as it's sent: sea-level altitude, battery, and the activity while recording. */
+    /** The position as sent: sea-level altitude, battery, and while recording the activity and, if asked, its id. */
     private suspend fun liveFix(location: Location): LiveFix {
         val recording = container.recordingController.state.value as? RecordingState.Active
+        val settings = container.sharingSettings.settings.value
         return LiveFix(
             latitude = location.latitude,
             longitude = location.longitude,
@@ -139,6 +140,8 @@ class SharingService : Service() {
             bearingDegrees = location.bearing.toDouble().takeIf { location.hasBearing() },
             batteryPercent = batteryPercent(),
             activity = recording?.activity?.takeIf { it.isNotBlank() },
+            // Only worth sending when the finished workout will follow to replace it.
+            track = recording?.trackId?.takeIf { settings.partialWorkout && settings.uploadAvailable },
         )
     }
 

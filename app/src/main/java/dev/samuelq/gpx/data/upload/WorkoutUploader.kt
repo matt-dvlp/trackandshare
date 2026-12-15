@@ -102,11 +102,11 @@ class WorkoutUploader(
     /** Cuts a wait between tries short: a kick means something changed, or the user asked. */
     private val wake = Channel<Unit>(Channel.CONFLATED)
 
-    /** A recording was saved. */
-    fun enqueue(trackId: Long) {
+    /** A recording was saved; [serverId] is what its live pings used, if they carried one. */
+    fun enqueue(trackId: Long, serverId: String? = null) {
         if (!config().available) return
         val added = change {
-            if (trackId in it) it else it + (trackId to UploadEntry(trackId, newId(), UploadStatus.QUEUED))
+            if (trackId in it) it else it + (trackId to UploadEntry(trackId, serverId ?: newId(), UploadStatus.QUEUED))
         }
         if (added) kick()
     }

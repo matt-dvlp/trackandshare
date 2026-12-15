@@ -38,7 +38,7 @@ class AppContainer(context: Context) {
 
     val trackRepository: TrackRepository by lazy {
         TrackRepository(appContext, database.trackDao(), settingsRepository, applicationScope).also { repository ->
-            repository.onRecordingSaved = { id -> workoutUploader.enqueue(id) }
+            repository.onRecordingSaved = { id, serverId -> workoutUploader.enqueue(id, serverId) }
             repository.onDeleted = { ids -> workoutUploader.forget(ids) }
         }
     }

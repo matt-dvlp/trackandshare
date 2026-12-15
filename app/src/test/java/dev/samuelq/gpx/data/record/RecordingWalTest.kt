@@ -49,6 +49,34 @@ class RecordingWalTest {
     }
 
     @Test
+    fun `the first track id logged is the recording's, and a log without one has none`() {
+        val file = walFile()
+        val id = "3f2b8c1e-5d4a-4e6f-9a7b-0c1d2e3f4a5b"
+        RecordingWal.open(file).use { wal ->
+            wal.appendTrackId(id)
+            wal.append(TrackPoint(51.5, -0.1, 12.5, at, 4.0))
+            wal.appendTrackId("00000000-0000-4000-8000-000000000000")
+        }
+        assertEquals(id, RecordingWal.trackId(file))
+        // A track id line is not a point: the log still reads back the same.
+        assertEquals(1, assertNotNull(RecordingWal.recover(file)).points.size)
+
+        val plain = File(dir, "plain.wal")
+        RecordingWal.open(plain).use { it.append(TrackPoint(1.0, 2.0)) }
+        assertNull(RecordingWal.trackId(plain))
+        assertNull(RecordingWal.trackId(File(dir, "missing.wal")))
+    }
+
+    @Test
+    fun `a torn or odd track id line is ignored`() {
+        val file = walFile()
+        RecordingWal.open(file).use { it.appendTrackId("not-a-uuid") }
+        assertNull(RecordingWal.trackId(file))
+        file.appendText("T,3f2b8c1e-5d4a-4e6f-9a7b-0c1d2e3f4a5b*00000000\n")
+        assertNull(RecordingWal.trackId(file))
+    }
+
+    @Test
     fun `the last colour logged is the track's`() {
         val file = walFile()
         RecordingWal.open(file).use { wal ->

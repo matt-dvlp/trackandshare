@@ -65,6 +65,15 @@ class WorkoutUploaderTest {
     }
 
     @Test
+    fun `a recording whose pings carried an id is uploaded under it`() = runTest {
+        val uploader = uploader(this)
+        uploader.enqueue(7, "3f2b8c1e-5d4a-4e6f-9a7b-0c1d2e3f4a5b")
+        advanceUntilIdle()
+        assertEquals("3f2b8c1e-5d4a-4e6f-9a7b-0c1d2e3f4a5b", sent.single().uuid)
+        assertEquals("3f2b8c1e-5d4a-4e6f-9a7b-0c1d2e3f4a5b", uploader.entries.value.getValue(7).uuid)
+    }
+
+    @Test
     fun `nothing is queued while the upload is off or has no address`() = runTest {
         val uploader = uploader(this)
         config = config.copy(enabled = false)

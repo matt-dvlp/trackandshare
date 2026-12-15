@@ -37,6 +37,8 @@ sealed interface RecordingState {
         val colorSlot: Int,
         /** The category it will be saved under unless changed at Stop; blank is none. */
         val activity: String = "",
+        /** What the user's server knows it by, for live pings and the final upload. */
+        val trackId: String? = null,
     ) : RecordingState {
         /** Shared by the sheet and the notification, so they agree. */
         val status: RecordingStatus

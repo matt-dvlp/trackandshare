@@ -9,8 +9,10 @@ import java.io.BufferedWriter
 import java.io.Closeable
 import java.io.File
 import java.io.FileWriter
+import java.io.IOException
 import java.time.Instant
 import java.util.Base64
+import java.util.UUID
 import java.util.zip.CRC32
 
 /**
@@ -24,6 +26,7 @@ import java.util.zip.CRC32
  * W,<epochMillis>,<lat>,<lon>,[<ele>],[<base64 name>]*<crc>    a waypoint
  * C,<Garmin colour name>*<crc>                                 the line's colour; the last holds
  * A,<base64 activity>*<crc>                                    the activity (the GPX type); the last holds
+ * T,<uuid>*<crc>                                              the id the server knows it by; the first holds
  * ```
  *
  * The CRC-32 of the line before the `*` drops one a power cut tore or storage corrupted.
@@ -57,6 +60,9 @@ class RecordingWal private constructor(val file: File, private val writer: Buffe
         writeLine("$ACTIVITY_PREFIX$encoded")
     }
 
+    /** The id this recording goes by on the user's server (live pings and the final upload). */
+    fun appendTrackId(id: String) = writeLine("$TRACK_PREFIX$id")
+
     private fun writeLine(line: String) {
         writer.write("$line$CHECK${checksum(line)}")
         writer.newLine()
@@ -71,6 +77,7 @@ class RecordingWal private constructor(val file: File, private val writer: Buffe
         private const val WAYPOINT_PREFIX = "$WAYPOINT,"
         private const val COLOR_PREFIX = "C,"
         private const val ACTIVITY_PREFIX = "A,"
+        private const val TRACK_PREFIX = "T,"
         private const val VERSION_PREFIX = "V,"
         private const val VERSION = 1
         private const val CHECK = '*'
@@ -93,6 +100,21 @@ class RecordingWal private constructor(val file: File, private val writer: Buffe
             if (at < 0) return null
             val content = line.substring(0, at)
             return content.takeIf { line.substring(at + 1) == checksum(it) }
+        }
+
+        /** The server id logged at the start of [file], or null for a log without one (older, or unreadable). */
+        fun trackId(file: File): String? {
+            if (!file.exists()) return null
+            return try {
+                file.useLines { lines ->
+                    lines.mapNotNull { verified(it.trim()) }
+                        .firstOrNull { it.startsWith(TRACK_PREFIX) }
+                        ?.removePrefix(TRACK_PREFIX)
+                        ?.takeIf { runCatching { UUID.fromString(it) }.isSuccess && it == it.lowercase() }
+                }
+            } catch (_: IOException) {
+                null
+            }
         }
 
         /** Rebuilds a track from a log, dropping torn, corrupt or malformed lines. */
