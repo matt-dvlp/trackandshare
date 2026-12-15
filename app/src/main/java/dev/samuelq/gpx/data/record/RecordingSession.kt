@@ -221,9 +221,12 @@ internal class RecordingSession(private val clock: () -> Long) {
         val seconds = at.toEpochMilli() / 1000.0
         val away = shadow.lastOrNull()?.let { haversineMeters(origin, it) } ?: 0.0
         speedWindow.add(seconds, away)
-        if (point != null && away >= max(AUTO_PAUSE_DRIFT_METERS, 2 * (point.accuracyMeters ?: 0.0))) return true
+        val error = 2 * (point?.accuracyMeters ?: lastAccuracyMeters ?: 0.0)
+        if (point != null && away >= max(AUTO_PAUSE_DRIFT_METERS, error)) return true
+        // The speed is only trusted with distance behind it: one jittery jump is brisk over 10 s, but not 15 m away.
         val speed = speedWindow.speedMps
-        return seconds - shadowSince >= RESUME_MIN_SECONDS && speed != null && speed >= limit * RESUME_FACTOR
+        return seconds - shadowSince >= RESUME_MIN_SECONDS && speed != null &&
+            speed >= limit * RESUME_FACTOR && away >= max(RESUME_MIN_METERS, error)
     }
 
     /**
@@ -374,6 +377,9 @@ internal class RecordingSession(private val clock: () -> Long) {
 
         /** Walking away from where it stopped carries on whatever the speed, so slow steps are not lost. */
         const val AUTO_PAUSE_DRIFT_METERS = 25.0
+
+        /** The least net distance from the stop that the speed alone may resume on; a stand's jitter is under it. */
+        const val RESUME_MIN_METERS = 15.0
 
         /** A single jittery step over a couple of seconds reads as brisk, so the speed waits for this. */
         const val RESUME_MIN_SECONDS = 8.0
