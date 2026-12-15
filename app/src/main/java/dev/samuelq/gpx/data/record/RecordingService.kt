@@ -177,6 +177,7 @@ class RecordingService : Service() {
         val existingId = if (resumed != null) RecordingWal.trackId(recovery.liveLog) else continuing?.recordingId
         wal = RecordingWal.open(recovery.liveLog)
         continuingRow = RecordingWal.continuedRow(recovery.liveLog)
+        session?.continuing = continuingRow != null
         val trackId = existingId ?: UUID.randomUUID().toString().also { wal?.appendTrackId(it) }
         session?.trackId = trackId
         if (resumed != null) {
@@ -185,6 +186,7 @@ class RecordingService : Service() {
             session?.continueFrom(resumed.track, resumed.profile.stats.distanceMeters, System.currentTimeMillis())
             session?.let(::publishTrace)
         } else if (continuing != null) {
+            session?.untouched = true
             // The seeded log already ends in a break, so nothing spans the time between the legs.
             session?.continueFrom(
                 continuing.loaded.track,
@@ -392,6 +394,12 @@ class RecordingService : Service() {
             }
             val trackId = RecordingWal.trackId(log.file)
             val row = RecordingWal.continuedRow(log.file)
+            if (row != null && session?.untouched == true) {
+                // Stopped before the new leg got a point: the saved track is as it was, so leave it, and its upload.
+                log.file.delete()
+                controller.emit(RecordingEvent.Saved(row))
+                return
+            }
             val saved = if (row != null && trackId != null) {
                 container.trackRepository.saveContinuation(row, track.labelled(label), profile, trackId)
             } else {

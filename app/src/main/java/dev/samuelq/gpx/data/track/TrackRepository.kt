@@ -41,6 +41,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -86,6 +87,11 @@ class TrackRepository(
 
     /** Told of each recording once it is saved (its row id and server id), for the upload queue. Never fails a save. */
     var onRecordingSaved: ((id: Long, serverId: String?) -> Unit)? = null
+
+    private val _rewritten = MutableSharedFlow<Long>(extraBufferCapacity = 8)
+
+    /** A track whose file was written over (a continued recording), so what is drawn of it is stale. */
+    val rewritten: Flow<Long> = _rewritten
 
     /** Told of the rows a delete removed for good. */
     var onDeleted: ((List<Long>) -> Unit)? = null
@@ -265,6 +271,7 @@ class TrackRepository(
                     at = System.currentTimeMillis(),
                 ) { moveInto(staged, file) }
                 cache.write(id, file, written)
+                _rewritten.tryEmit(id)
                 settings.setLastRecordingCategory(typed.type)
                 runCatching { onRecordingSaved?.invoke(id, recordingId) }
                 id

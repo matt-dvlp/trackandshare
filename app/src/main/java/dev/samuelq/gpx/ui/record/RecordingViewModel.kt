@@ -39,7 +39,11 @@ class RecordingViewModel(
 
     /** How the partial workout's sending goes; null unless it has its own address (sharing shows its own). */
     val partialStatus: StateFlow<PartialStatus?> =
-        combine(sharing.settings, partial.status) { settings, status -> status.takeIf { settings.partialSeparate } }
+        combine(sharing.settings, partial.status, controller.state) { settings, status, recording ->
+            // Not while continuing a saved track: it sends nothing then, so it would only say "waiting".
+            val continuing = (recording as? RecordingState.Active)?.continuing == true
+            status.takeIf { settings.partialSeparate && !continuing }
+        }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SHARE_GRACE_MILLIS), null)
 
     /** The running recording's activity, on its own so a tick doesn't rebuild [categories]. */

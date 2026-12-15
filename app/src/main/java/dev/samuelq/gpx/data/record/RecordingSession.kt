@@ -62,6 +62,12 @@ internal class RecordingSession(private val clock: () -> Long) {
     /** Set by the service as the provider goes and comes back. */
     var locationOff = false
 
+    /** Another leg of a saved track, started from it rather than from a crash's log. */
+    var continuing = false
+
+    /** A continued track's new leg has no point or waypoint yet, so there is nothing to save over the row. */
+    var untouched = false
+
     /** Stop was asked for; fixes wait on the answer. */
     private val held: Boolean get() = heldAt != null
 
@@ -102,6 +108,7 @@ internal class RecordingSession(private val clock: () -> Long) {
         // A still point is the anchor re-stamped, so it gets this fix's accuracy, not the anchor's.
         val point = filter.pointFor(fix)?.copy(accuracyMeters = fix.accuracyMeters)
         if (point != null) {
+            untouched = false
             if (startedAt == null) startedAt = clock()
             val from = distanceFrom
             if (from != null && isGap(from, point)) {
@@ -138,7 +145,7 @@ internal class RecordingSession(private val clock: () -> Long) {
      * at the last fix to move. Null if paused or there is nothing to repeat.
      */
     private fun closeAt(at: Instant): TrackPoint? {
-        if (paused || held) return null
+        if (paused || held || untouched) return null
         val last = lastPoint?.takeIf { it.time?.isBefore(at) == true } ?: return null
         return last.copy(time = at).also(::logged)
     }
@@ -188,6 +195,7 @@ internal class RecordingSession(private val clock: () -> Long) {
     fun addWaypoint(name: String, at: Instant): Waypoint? {
         val point = marked ?: lastPoint?.copy(time = at) ?: return null
         marked = null
+        untouched = false
         val waypoint = Waypoint(point, name.trim().takeIf(String::isNotEmpty))
         waypoints += waypoint
         return waypoint
@@ -213,6 +221,7 @@ internal class RecordingSession(private val clock: () -> Long) {
         colorSlot = colorSlot,
         activity = activity,
         trackId = trackId,
+        continuing = continuing,
     )
 
     private companion object {

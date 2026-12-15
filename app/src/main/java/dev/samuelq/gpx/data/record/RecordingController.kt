@@ -39,6 +39,8 @@ sealed interface RecordingState {
         val activity: String = "",
         /** What the user's server knows it by, for live pings and the final upload. */
         val trackId: String? = null,
+        /** Another leg of a saved track, which Stop writes over. */
+        val continuing: Boolean = false,
     ) : RecordingState {
         /** Shared by the sheet and the notification, so they agree. */
         val status: RecordingStatus

@@ -169,6 +169,8 @@ class MapViewModel(
     var lastCamera: CameraSnapshot? = null
 
     init {
+        // A continued recording wrote over a track: redraw it, and the sheet if it shows it.
+        viewModelScope.launch { repository.rewritten.collect { refresh(it) } }
         // `update` at every writer: a non-atomic read-modify-write lost renames during geometry loads.
         viewModelScope.launch {
             combine(repository.tracks, settings.trackOrder) { all, order ->

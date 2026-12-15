@@ -336,4 +336,45 @@ class RecordingSessionTest {
         session.onFix(fix(0, 0.0))
         assertTrue(session.timing)
     }
+
+    private fun savedLeg(session: RecordingSession) {
+        val track = Track(
+            name = null,
+            points = TrackPoints.of(listOf(fix(0, 0.0), fix(30, 100.0))),
+        )
+        session.continueFrom(track, distanceMeters = 100.0, nowMillis = origin.plusSeconds(7_200).toEpochMilli())
+        session.untouched = true
+    }
+
+    @Test
+    fun `a continued leg with no point yet writes nothing when held or paused`() {
+        val session = session()
+        savedLeg(session)
+        assertNull(session.hold(origin.plusSeconds(7_200)))
+        session.release()
+        assertNull(session.pause(origin.plusSeconds(7_201)))
+    }
+
+    @Test
+    fun `its first accepted point, or a waypoint, makes the leg real`() {
+        val first = session()
+        savedLeg(first)
+        assertTrue(first.untouched)
+        first.onFix(fix(7_200, 5_000.0))
+        assertFalse(first.untouched)
+        assertNotNull(first.hold(origin.plusSeconds(7_260)))
+
+        val second = session()
+        savedLeg(second)
+        second.addWaypoint("Café", origin.plusSeconds(7_200))
+        assertFalse(second.untouched)
+    }
+
+    @Test
+    fun `a rejected fix leaves the leg untouched`() {
+        val session = session()
+        savedLeg(session)
+        assertNull(session.onFix(fix(7_200, 5_000.0, accuracy = 500.0)))
+        assertTrue(session.untouched)
+    }
 }
