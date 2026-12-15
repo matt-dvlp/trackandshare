@@ -64,6 +64,21 @@ class LiveSenderTest {
     }
 
     @Test
+    fun `clear forgets the points and the pause`() = runTest {
+        val sender = sender()
+        answers += SendResult.RETRY
+        sender.offer(fix(1))
+        sender.flush("u", "t", minute)
+        assertEquals(1, sender.pending)
+        sender.clear()
+        assertEquals(0, sender.pending)
+        // The pause went with it: a new point is tried at once.
+        sender.offer(fix(2))
+        sender.flush("u", "t", minute)
+        assertEquals(listOf(2L), sent)
+    }
+
+    @Test
     fun `waits out the pause, then tries again and catches up`() = runTest {
         val sender = sender()
         answers += SendResult.RETRY

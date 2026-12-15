@@ -140,8 +140,8 @@ class SharingService : Service() {
             bearingDegrees = location.bearing.toDouble().takeIf { location.hasBearing() },
             batteryPercent = batteryPercent(),
             activity = recording?.activity?.takeIf { it.isNotBlank() },
-            // Only worth sending when the finished workout will follow to replace it.
-            track = recording?.trackId?.takeIf { settings.partialWorkout && settings.uploadAvailable },
+            // Only worth sending when the finished workout will follow to replace it, and not with a separate address.
+            track = recording?.trackId?.takeIf { settings.partialViaSharing },
         )
     }
 

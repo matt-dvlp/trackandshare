@@ -82,13 +82,6 @@ internal fun SharingSection(viewModel: SettingsViewModel) {
         checked = settings.shareWithEveryWorkout,
         onCheckedChange = viewModel::setShareWithEveryWorkout,
     )
-    SwitchRow(
-        title = stringResource(R.string.settings_upload_partial),
-        explanation = stringResource(R.string.settings_upload_partial_explanation),
-        checked = settings.partialWorkout,
-        onCheckedChange = viewModel::setPartialWorkout,
-        enabled = settings.uploadAvailable,
-    )
     ChoiceRow(
         title = stringResource(R.string.settings_live_tail),
         value = tailLabel(settings.tailMinutes),

@@ -204,6 +204,7 @@ class RecordingService : Service() {
 
     private fun finish() {
         session = null
+        container.partialSender.clear()
         ticker?.cancel()
         ticker = null
         controller.update(RecordingState.Idle)
@@ -227,6 +228,7 @@ class RecordingService : Service() {
         val session = session ?: return
         session.onFix(fix)?.let { point ->
             wal?.append(point)
+            container.partialSender.onPoint(point, session.activity, session.trackId)
             notifications.update(notificationContent())
             if (session.traceDue) {
                 publishTrace(session)
@@ -276,9 +278,12 @@ class RecordingService : Service() {
     /** The one regular publish: elapsed time and each fix's numbers alike. */
     private fun startTicker() {
         ticker = scope.launch {
+            var ticks = 0
             while (true) {
                 delay(TICK_INTERVAL_MILLIS)
                 publish()
+                // Tries again what a failed partial send left, once its pause is over.
+                if (++ticks % PARTIAL_RETRY_TICKS == 0) container.partialSender.retry()
             }
         }
     }
@@ -417,5 +422,6 @@ class RecordingService : Service() {
         private const val TAG = "RecordingService"
 
         private const val TICK_INTERVAL_MILLIS = 1_000L
+        private const val PARTIAL_RETRY_TICKS = 15
     }
 }

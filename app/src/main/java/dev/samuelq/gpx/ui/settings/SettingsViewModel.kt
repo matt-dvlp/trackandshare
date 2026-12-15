@@ -70,6 +70,8 @@ class SettingsViewModel(
     fun setUploadToken(token: String) = sharingRepository.setUploadToken(token)
     fun uploadToken(): String = sharingRepository.uploadToken()
     fun setPartialWorkout(on: Boolean) = sharingRepository.setPartialWorkout(on)
+    fun setPartialOwnUrl(on: Boolean) = sharingRepository.setPartialOwnUrl(on)
+    fun setPartialUrl(url: String) = sharingRepository.setPartialUrl(url)
 
     /** Maps run to tens of megabytes, so the copy takes visible seconds. */
     private val _importing = MutableStateFlow(false)

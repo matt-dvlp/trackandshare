@@ -38,6 +38,28 @@ internal fun UploadSection(viewModel: SettingsViewModel) {
         ),
         onClick = { editing = UploadField.Token },
     )
+    SwitchRow(
+        title = stringResource(R.string.settings_upload_partial),
+        explanation = stringResource(R.string.settings_upload_partial_explanation),
+        checked = settings.partialWorkout,
+        onCheckedChange = viewModel::setPartialWorkout,
+        enabled = settings.uploadAvailable,
+    )
+    if (settings.partialWorkout) {
+        SwitchRow(
+            title = stringResource(R.string.settings_partial_own),
+            explanation = stringResource(R.string.settings_partial_own_explanation),
+            checked = settings.partialOwnUrl,
+            onCheckedChange = viewModel::setPartialOwnUrl,
+        )
+        if (settings.partialOwnUrl) {
+            ValueRow(
+                title = stringResource(R.string.settings_partial_url),
+                value = settings.partialUrl.ifBlank { stringResource(R.string.settings_partial_url_hint) },
+                onClick = { editing = UploadField.PartialUrl },
+            )
+        }
+    }
 
     when (editing) {
         UploadField.Url -> TextDialog(
@@ -48,6 +70,17 @@ internal fun UploadSection(viewModel: SettingsViewModel) {
             validate = { it.isBlank() || SharingSettings.isHttpsUrl(it) },
             error = stringResource(R.string.settings_live_url_invalid),
             onSave = viewModel::setUploadUrl,
+            onDismiss = { editing = null },
+        )
+        UploadField.PartialUrl -> TextDialog(
+            title = stringResource(R.string.settings_partial_url),
+            explanation = stringResource(R.string.settings_partial_url_explanation),
+            initial = settings.partialUrl,
+            hint = stringResource(R.string.settings_partial_url_hint),
+            keyboard = KeyboardType.Uri,
+            validate = { it.isBlank() || SharingSettings.isHttpsUrl(it) },
+            error = stringResource(R.string.settings_live_url_invalid),
+            onSave = viewModel::setPartialUrl,
             onDismiss = { editing = null },
         )
         UploadField.Token -> TextDialog(
@@ -62,4 +95,4 @@ internal fun UploadSection(viewModel: SettingsViewModel) {
     }
 }
 
-private enum class UploadField { Url, Token }
+private enum class UploadField { Url, Token, PartialUrl }

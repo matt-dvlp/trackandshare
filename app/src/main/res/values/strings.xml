@@ -433,8 +433,13 @@
     <string name="settings_upload_token">Token</string>
     <string name="settings_upload_token_explanation">Sent as a bearer token with each upload. Stored on this phone only.</string>
 
-    <string name="settings_upload_partial">Also build a partial workout online</string>
-    <string name="settings_upload_partial_explanation">While sharing, each position also carries this recording\'s id, so your server can show the workout as it goes. The finished upload then replaces it. Off by default.</string>
+    <string name="settings_upload_partial">Show the workout online while recording</string>
+    <string name="settings_upload_partial_explanation">Your server can build the workout as you go, from positions that carry this recording\'s id. The saved upload then replaces it. Off by default.</string>
+    <string name="settings_partial_own">Use a separate address for these positions</string>
+    <string name="settings_partial_own_explanation">Sends them to their own address about once a minute, with no live sharing needed, and live sharing never sees the recording\'s id. Off: they travel with live sharing\'s positions, so sharing must be running.</string>
+    <string name="settings_partial_url">Partial workout address</string>
+    <string name="settings_partial_url_hint">https://example.com/partial</string>
+    <string name="settings_partial_url_explanation">Receives a position about every minute while you record. Sent with the upload\'s token.</string>
 
     <string name="upload_queued">Waiting to upload</string>
     <string name="upload_uploading">Uploading…</string>

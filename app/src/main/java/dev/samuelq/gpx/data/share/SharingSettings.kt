@@ -38,14 +38,26 @@ data class SharingSettings(
     val hasUploadToken: Boolean = false,
     /** Counts every change to the upload's address, token or switch, so a refused upload tries again. */
     val uploadVersion: Int = 0,
-    /** Live pings carry the recording's id, so the server can build the workout while it is still going. */
+    /** The server builds the workout while it is still going, from positions that carry the recording's id. */
     val partialWorkout: Boolean = false,
+    /** Those positions go to [partialUrl] on their own, with no sharing session; off: they ride on the live pings. */
+    val partialOwnUrl: Boolean = false,
+    val partialUrl: String = "",
 ) {
     /** Sharing can be started: on, with a web address to send to. */
     val available: Boolean get() = liveEnabled && isHttpsUrl(liveUrl)
 
     /** Finished workouts can be uploaded: on, with a web address to send to. */
     val uploadAvailable: Boolean get() = uploadEnabled && isHttpsUrl(uploadUrl)
+
+    /**
+     * The live pings carry the recording's id. Only when the finished upload will follow to replace the partial, and
+     * never when a separate address is chosen, even one not yet filled in: the id must not reach the live endpoint.
+     */
+    val partialViaSharing: Boolean get() = partialWorkout && !partialOwnUrl && uploadAvailable
+
+    /** The recording sends its own positions to [partialUrl], whether or not anything is shared. */
+    val partialSeparate: Boolean get() = partialWorkout && partialOwnUrl && uploadAvailable && isHttpsUrl(partialUrl)
 
     companion object {
         const val DEFAULT_INTERVAL_MINUTES = 1
@@ -104,6 +116,10 @@ class SharingSettingsRepository(context: Context) {
 
     fun setPartialWorkout(on: Boolean) = update { putBoolean(KEY_PARTIAL, on) }
 
+    fun setPartialOwnUrl(on: Boolean) = update { putBoolean(KEY_PARTIAL_OWN, on) }
+
+    fun setPartialUrl(url: String) = update { putString(KEY_PARTIAL_URL, url.trim()) }
+
     private fun SharedPreferences.Editor.bumpUploadVersion() {
         putInt(KEY_UPLOAD_VERSION, prefs.getInt(KEY_UPLOAD_VERSION, 0) + 1)
     }
@@ -136,6 +152,8 @@ class SharingSettingsRepository(context: Context) {
         hasUploadToken = secrets.getString(KEY_UPLOAD_TOKEN, null).isNullOrBlank().not(),
         uploadVersion = prefs.getInt(KEY_UPLOAD_VERSION, 0),
         partialWorkout = prefs.getBoolean(KEY_PARTIAL, false),
+        partialOwnUrl = prefs.getBoolean(KEY_PARTIAL_OWN, false),
+        partialUrl = prefs.getString(KEY_PARTIAL_URL, null).orEmpty(),
     )
 
     private companion object {
@@ -153,5 +171,7 @@ class SharingSettingsRepository(context: Context) {
         const val KEY_UPLOAD_TOKEN = "upload_token"
         const val KEY_UPLOAD_VERSION = "upload_version"
         const val KEY_PARTIAL = "partial_workout"
+        const val KEY_PARTIAL_OWN = "partial_own_url"
+        const val KEY_PARTIAL_URL = "partial_url"
     }
 }

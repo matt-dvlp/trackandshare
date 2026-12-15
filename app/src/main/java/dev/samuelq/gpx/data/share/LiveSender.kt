@@ -48,6 +48,13 @@ class LiveSender(
         while (queue.size > capacity) queue.removeFirst()
     }
 
+    /** Forgets what's waiting, and any pause a failure caused. */
+    fun clear() {
+        synchronized(lock) { queue.clear() }
+        failures = 0
+        nextAttemptMillis = 0
+    }
+
     /** Sends what's waiting, newest first, until it's empty or a send fails. */
     suspend fun flush(url: String, token: String, intervalMillis: Long) {
         flushing.withLock {
