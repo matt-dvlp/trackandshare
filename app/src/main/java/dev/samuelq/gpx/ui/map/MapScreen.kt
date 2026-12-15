@@ -52,6 +52,7 @@ import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -94,6 +95,12 @@ import dev.samuelq.gpx.ui.record.ActivityChip
 import dev.samuelq.gpx.ui.record.RecordingOutcomes
 import dev.samuelq.gpx.ui.record.RecordingSheet
 import dev.samuelq.gpx.ui.record.RecordingViewModel
+import dev.samuelq.gpx.data.share.ShareOption
+import dev.samuelq.gpx.data.share.SharingState
+import dev.samuelq.gpx.data.share.StartResult
+import dev.samuelq.gpx.ui.share.SharingDialog
+import dev.samuelq.gpx.ui.share.SharingViewModel
+import dev.samuelq.gpx.ui.share.sharingRemainingLabel
 import dev.samuelq.gpx.ui.record.RecoveryViewModel
 import dev.samuelq.gpx.ui.record.WaypointDialog
 import dev.samuelq.gpx.ui.screenSnackbars
@@ -112,6 +119,7 @@ import dev.samuelq.gpx.ui.track.TrimControls
 import dev.samuelq.gpx.ui.track.shareTrack
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Shown tracks overlaid, the focused one in a sheet or side panel, and the live recording. */
@@ -136,6 +144,7 @@ fun MapScreen(
     onImportMap: () -> Unit,
     viewModel: MapViewModel = viewModel(factory = MapViewModel.Factory),
     recorder: RecordingViewModel = viewModel(factory = RecordingViewModel.Factory),
+    sharing: SharingViewModel = viewModel(factory = SharingViewModel.Factory),
     location: LocationViewModel = viewModel(factory = LocationViewModel.Factory),
 ) {
     val mapController = remember { MapController() }
@@ -203,10 +212,46 @@ fun MapScreen(
     fun offerUndo(message: String, onUndo: () -> Unit, onCommit: () -> Unit = {}) =
         snackbars.offerUndo(context, message, onUndo, onCommit)
 
+    val sharingState by sharing.state.collectAsStateWithLifecycle()
+    val sharingSettings by sharing.settings.collectAsStateWithLifecycle()
+    var shareDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingShare by rememberSaveable { mutableStateOf<ShareOption?>(null) }
+    // Only to count the label down; a coarse clock, and only while sharing.
+    val sharingNow by produceState(System.currentTimeMillis(), sharingState.active) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(30_000)
+        }
+    }
+
+    fun sayShare(result: StartResult?) {
+        when (result) {
+            StartResult.NOTIFICATIONS_BLOCKED ->
+                say(resources.getString(R.string.share_notifications_off)) { context.openNotificationSettings() }
+            StartResult.NOT_AVAILABLE -> say(resources.getString(R.string.share_not_available))
+            StartResult.STARTED, null -> Unit
+        }
+    }
+
+    // In the same tap as the recording, while the app is in front: a service can't start from behind.
+    fun startRecording() {
+        sayShare(sharing.startWithRecordingIfAuto())
+        recorder.start()
+    }
+
     val requestRecording = rememberLocationRequest(
         LocationUse.Record,
         isGpsEnabled = { recorder.isGpsEnabled },
-        onGranted = { recorder.start() },
+        onGranted = ::startRecording,
+        say = ::say,
+    )
+    val requestSharing = rememberLocationRequest(
+        LocationUse.Record,
+        isGpsEnabled = { sharing.isGpsEnabled },
+        onGranted = {
+            pendingShare?.let { sayShare(sharing.start(it)) }
+            pendingShare = null
+        },
         say = ::say,
     )
     val showLocation = rememberLocationRequest(
@@ -222,12 +267,30 @@ fun MapScreen(
     val requestResume = rememberLocationRequest(
         LocationUse.Record,
         isGpsEnabled = { recorder.isGpsEnabled },
-        onGranted = { recovery.resumeAbandoned() },
+        onGranted = {
+            sayShare(sharing.startWithRecordingIfAuto())
+            recovery.resumeAbandoned()
+        },
         say = ::say,
     )
     LocationRationale(requestRecording)
     LocationRationale(requestResume)
+    LocationRationale(requestSharing)
     LocationRationale(showLocation)
+    if (shareDialog && sharingSettings.available) {
+        SharingDialog(
+            state = sharingState,
+            settings = sharingSettings,
+            recordingActive = isRecording,
+            onStart = {
+                pendingShare = it
+                requestSharing()
+            },
+            onAddTime = sharing::addTime,
+            onStop = sharing::stop,
+            onDismiss = { shareDialog = false },
+        )
+    }
     fun tapLocation() {
         when (screen.tapLocation(locating)) {
             LocationTap.Start -> showLocation()
@@ -768,6 +831,13 @@ fun MapScreen(
                         )
                     },
                     actions = {
+                        if (sharingSettings.available) {
+                            ShareButton(
+                                state = sharingState,
+                                label = sharingRemainingLabel(sharingState, sharingNow),
+                                onClick = { shareDialog = true },
+                            )
+                        }
                         IconButton(onClick = openList) {
                             Icon(
                                 painterResource(R.drawable.ic_list),
@@ -1080,3 +1150,25 @@ private const val SidePanelWindowFraction = 1f / 3
 
 /** Material's expanded window width class begins here. */
 private val ExpandedWidth = 840.dp
+
+/** The share-location button: grey when off, green with the time left while sharing. */
+@Composable
+private fun ShareButton(state: SharingState, label: String, onClick: () -> Unit) {
+    val sharing = state.active
+    val colour = if (sharing) ShareGreen else MaterialTheme.colorScheme.onSurfaceVariant
+    val description = if (sharing) {
+        stringResource(R.string.share_button_sharing_description, label)
+    } else {
+        stringResource(R.string.share_button_description)
+    }
+    IconButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = description }) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(painterResource(R.drawable.ic_share_location), contentDescription = null, tint = colour)
+            if (sharing) {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = colour, maxLines = 1)
+            }
+        }
+    }
+}
+
+private val ShareGreen = Color(0xFF2E9E57)

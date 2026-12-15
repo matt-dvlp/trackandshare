@@ -10,6 +10,8 @@ import dev.samuelq.gpx.data.record.LocationSource
 import dev.samuelq.gpx.data.record.RecordingController
 import dev.samuelq.gpx.data.record.RecordingRecovery
 import dev.samuelq.gpx.data.settings.SettingsRepository
+import dev.samuelq.gpx.data.share.SharingController
+import dev.samuelq.gpx.data.share.SharingSettingsRepository
 import dev.samuelq.gpx.data.track.TrackRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -40,6 +42,13 @@ class AppContainer(context: Context) {
 
     val settingsRepository by lazy { SettingsRepository(appContext) }
 
+    val sharingSettings by lazy { SharingSettingsRepository(appContext) }
+
+    /** Held here so sharing outlives any screen; sampling is [dev.samuelq.gpx.data.share.SharingService]'s. */
+    val sharingController by lazy {
+        SharingController(appContext, sharingSettings, recordingController, applicationScope)
+    }
+
     val mapStore by lazy { MapStore(appContext, applicationScope) }
 
     /** Undispatched, so it holds the recovery lock before any recording can start. */
@@ -49,6 +58,9 @@ class AppContainer(context: Context) {
             recordingRecovery.purgeDiscarded()
         }
     }
+
+    /** Constructs it, so a recording's end is seen from launch, and says if sharing was cut short. */
+    fun reportInterruptedSharing() = sharingController.reportInterrupted()
 
     /** Off the main thread, ahead of the first frame that reads them. */
     fun warmSettings() {

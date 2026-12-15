@@ -15,6 +15,9 @@ import dev.samuelq.gpx.data.map.OfflineMap
 import dev.samuelq.gpx.data.settings.AppTheme
 import dev.samuelq.gpx.data.settings.Settings
 import dev.samuelq.gpx.data.settings.SettingsRepository
+import dev.samuelq.gpx.data.share.ShareOption
+import dev.samuelq.gpx.data.share.SharingSettings
+import dev.samuelq.gpx.data.share.SharingSettingsRepository
 import dev.samuelq.gpx.data.track.RouteColor
 import dev.samuelq.gpx.di.appContainer
 import kotlinx.coroutines.channels.Channel
@@ -42,11 +45,26 @@ enum class SettingsMessage(@param:StringRes val text: Int) : SettingsNotice {
     NoBrowser(R.string.settings_maps_no_browser),
 }
 
-class SettingsViewModel(private val repository: SettingsRepository, private val mapStore: MapStore) : ViewModel() {
+class SettingsViewModel(
+    private val repository: SettingsRepository,
+    private val mapStore: MapStore,
+    private val sharingRepository: SharingSettingsRepository,
+) : ViewModel() {
 
     val settings: StateFlow<Settings> = repository.settings
 
     val maps: StateFlow<List<OfflineMap>> = mapStore.maps
+
+    val sharing: StateFlow<SharingSettings> = sharingRepository.settings
+
+    fun setLiveEnabled(on: Boolean) = sharingRepository.setLiveEnabled(on)
+    fun setLiveUrl(url: String) = sharingRepository.setLiveUrl(url)
+    fun setLiveToken(token: String) = sharingRepository.setLiveToken(token)
+    fun liveToken(): String = sharingRepository.liveToken()
+    fun setLiveInterval(minutes: Int) = sharingRepository.setIntervalMinutes(minutes)
+    fun setShareWithEveryWorkout(on: Boolean) = sharingRepository.setShareWithEveryWorkout(on)
+    fun setShareTail(minutes: Int) = sharingRepository.setTailMinutes(minutes)
+    fun setShareDefault(option: ShareOption) = sharingRepository.setDefaultOption(option)
 
     /** Maps run to tens of megabytes, so the copy takes visible seconds. */
     private val _importing = MutableStateFlow(false)
@@ -111,6 +129,7 @@ class SettingsViewModel(private val repository: SettingsRepository, private val 
                 SettingsViewModel(
                     repository = appContainer.settingsRepository,
                     mapStore = appContainer.mapStore,
+                    sharingRepository = appContainer.sharingSettings,
                 )
             }
         }

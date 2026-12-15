@@ -38,8 +38,17 @@ class LocationSource(
      *   the flow stays open throughout.
      * @throws SecurityException if the location permission is not held.
      */
+    fun fixes(onAvailable: (Boolean) -> Unit): Flow<TrackPoint> = locations(INTERVAL_MILLIS, onAvailable)
+        .map { it.toTrackPoint(elevation = elevationOf(it)) }
+        // The conversion may read the geoid model from disk.
+        .flowOn(io)
+
+    /**
+     * The raw fixes at [intervalMillis], speed and bearing included, for sharing; [fixes] is the
+     * recorder's view of the same.
+     */
     @SuppressLint("MissingPermission")
-    fun fixes(onAvailable: (Boolean) -> Unit): Flow<TrackPoint> = callbackFlow<Location> {
+    fun locations(intervalMillis: Long, onAvailable: (Boolean) -> Unit): Flow<Location> = callbackFlow<Location> {
         val locationManager = manager
             ?: throw IllegalStateException("No LocationManager on this device")
 
@@ -55,7 +64,7 @@ class LocationSource(
 
         locationManager.requestLocationUpdates(
             LocationManager.GPS_PROVIDER,
-            INTERVAL_MILLIS,
+            intervalMillis,
             // No minimum distance: it suppresses callbacks, losing time while stationary.
             // FixFilter handles displacement.
             0f,
@@ -65,9 +74,6 @@ class LocationSource(
 
         awaitClose { locationManager.removeUpdates(listener) }
     }
-        .map { it.toTrackPoint(elevation = elevationOf(it)) }
-        // The conversion may read the geoid model from disk.
-        .flowOn(io)
 
     /**
      * GPS altitude is above the WGS84 ellipsoid, up to ~100 m from sea level. Converted with a

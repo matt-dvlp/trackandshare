@@ -314,6 +314,9 @@ fun SettingsScreen(
             )
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SharingSection(viewModel)
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SectionHeading(stringResource(R.string.settings_section_about))
 
             AppHeader(onOpenCommit = { openUrl(COMMIT_URL + it) })
@@ -413,7 +416,12 @@ private fun LinkButtons(links: List<Pair<String, String>>, onClick: (String) -> 
 
 /** The whole row toggles, so its target isn't only the switch. */
 @Composable
-private fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun SwitchRow(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    explanation: String? = null,
+) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -422,7 +430,7 @@ private fun SwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean
             .toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
             .padding(horizontal = EdgePadding, vertical = 8.dp),
     ) {
-        SettingText(title, explanation = null, Modifier.weight(1f))
+        SettingText(title, explanation, Modifier.weight(1f))
         Switch(checked, onCheckedChange = null, modifier = Modifier.padding(start = 16.dp))
     }
 }
@@ -656,7 +664,7 @@ internal fun SectionHeading(text: String) {
 }
 
 @Composable
-private fun Setting(title: String, explanation: String? = null, control: @Composable () -> Unit) {
+internal fun Setting(title: String, explanation: String? = null, control: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = EdgePadding, vertical = 8.dp)) {
         SettingText(title, explanation)
         Spacer(Modifier.height(8.dp))
@@ -666,7 +674,7 @@ private fun Setting(title: String, explanation: String? = null, control: @Compos
 
 /** Every row's title and explanation, so the section reads as one list. */
 @Composable
-private fun SettingText(title: String, explanation: String?, modifier: Modifier = Modifier) {
+internal fun SettingText(title: String, explanation: String?, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         explanation?.let {

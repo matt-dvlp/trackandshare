@@ -1,0 +1,111 @@
+package dev.samuelq.gpx.data.share
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** How long a tap on "share" runs. Stored by name. */
+enum class ShareOption(val minutes: Int?) {
+    /** For the running workout, then the tail. */
+    WORKOUT(null),
+    MIN_10(10),
+    MIN_30(30),
+    HOUR_1(60),
+    HOUR_2(120),
+    INDEFINITE(null),
+}
+
+data class SharingSettings(
+    /** The live section is switched on. */
+    val liveEnabled: Boolean = false,
+    val liveUrl: String = "",
+    /** Whether a token is stored; the token itself is never in state, so it can't be logged. */
+    val hasLiveToken: Boolean = false,
+    /** Minutes between positions: 1 or 2. */
+    val intervalMinutes: Int = DEFAULT_INTERVAL_MINUTES,
+    /** Every workout starts sharing by itself. */
+    val shareWithEveryWorkout: Boolean = false,
+    /** Sharing carries on this long after the workout ends. 0 stops with it. */
+    val tailMinutes: Int = DEFAULT_TAIL_MINUTES,
+    /** What the share button offers first. */
+    val defaultOption: ShareOption = ShareOption.MIN_30,
+) {
+    /** Sharing can be started: on, with a web address to send to. */
+    val available: Boolean get() = liveEnabled && isHttpUrl(liveUrl)
+
+    companion object {
+        const val DEFAULT_INTERVAL_MINUTES = 1
+        const val DEFAULT_TAIL_MINUTES = 10
+        val TAIL_CHOICES = listOf(0, 5, 10, 20, 30, 60)
+
+        fun isHttpUrl(url: String): Boolean {
+            val trimmed = url.trim()
+            return (trimmed.startsWith("https://") || trimmed.startsWith("http://")) &&
+                trimmed.substringAfter("://").isNotBlank()
+        }
+    }
+}
+
+/** Tokens live in their own file, kept out of backups, and never in a log line. */
+class SharingSettingsRepository(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val prefs: SharedPreferences = appContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    private val secrets: SharedPreferences = appContext.getSharedPreferences(SECRETS_FILE, Context.MODE_PRIVATE)
+
+    private val _settings = MutableStateFlow(read())
+    val settings: StateFlow<SharingSettings> = _settings.asStateFlow()
+
+    fun setLiveEnabled(on: Boolean) = update { putBoolean(KEY_LIVE_ENABLED, on) }
+
+    fun setLiveUrl(url: String) = update { putString(KEY_LIVE_URL, url.trim()) }
+
+    /** Blank removes it. */
+    fun setLiveToken(token: String) {
+        secrets.edit { if (token.isBlank()) remove(KEY_LIVE_TOKEN) else putString(KEY_LIVE_TOKEN, token.trim()) }
+        _settings.value = read()
+    }
+
+    /** For the editor and the sender only. */
+    fun liveToken(): String = secrets.getString(KEY_LIVE_TOKEN, null).orEmpty()
+
+    fun setIntervalMinutes(minutes: Int) = update { putInt(KEY_INTERVAL, minutes.coerceIn(1, 2)) }
+
+    fun setShareWithEveryWorkout(on: Boolean) = update { putBoolean(KEY_AUTO, on) }
+
+    fun setTailMinutes(minutes: Int) = update { putInt(KEY_TAIL, minutes.coerceAtLeast(0)) }
+
+    fun setDefaultOption(option: ShareOption) = update { putString(KEY_DEFAULT_OPTION, option.name) }
+
+    private inline fun update(crossinline edits: SharedPreferences.Editor.() -> Unit) {
+        prefs.edit { edits() }
+        _settings.value = read()
+    }
+
+    private fun read() = SharingSettings(
+        liveEnabled = prefs.getBoolean(KEY_LIVE_ENABLED, false),
+        liveUrl = prefs.getString(KEY_LIVE_URL, null).orEmpty(),
+        hasLiveToken = secrets.getString(KEY_LIVE_TOKEN, null).isNullOrBlank().not(),
+        intervalMinutes = prefs.getInt(KEY_INTERVAL, SharingSettings.DEFAULT_INTERVAL_MINUTES).coerceIn(1, 2),
+        shareWithEveryWorkout = prefs.getBoolean(KEY_AUTO, false),
+        tailMinutes = prefs.getInt(KEY_TAIL, SharingSettings.DEFAULT_TAIL_MINUTES).coerceAtLeast(0),
+        defaultOption = prefs.getString(KEY_DEFAULT_OPTION, null)
+            ?.let { name -> ShareOption.entries.firstOrNull { it.name == name } }
+            ?: ShareOption.MIN_30,
+    )
+
+    private companion object {
+        const val FILE = "sharing_settings"
+        const val SECRETS_FILE = "sharing_secrets"
+        const val KEY_LIVE_ENABLED = "live_enabled"
+        const val KEY_LIVE_URL = "live_url"
+        const val KEY_LIVE_TOKEN = "live_token"
+        const val KEY_INTERVAL = "interval_minutes"
+        const val KEY_AUTO = "share_with_every_workout"
+        const val KEY_TAIL = "tail_minutes"
+        const val KEY_DEFAULT_OPTION = "default_option"
+    }
+}
