@@ -77,6 +77,7 @@ import dev.samuelq.gpx.R
 import dev.samuelq.gpx.core.analysis.TrackProfile
 import dev.samuelq.gpx.core.model.Waypoint
 import dev.samuelq.gpx.data.track.LoadedTrack
+import dev.samuelq.gpx.data.upload.UploadStatus
 import dev.samuelq.gpx.ui.EdgePadding
 import dev.samuelq.gpx.ui.chart.BreakLabel
 import dev.samuelq.gpx.ui.chart.ChartAxisGroup
@@ -147,6 +148,9 @@ fun TrackSheet(
     /** Close button, for the landscape panel. */
     onClose: (() -> Unit)? = null,
     onSelectWaypoint: (Waypoint) -> Unit = {},
+    /** Where this track's upload to the user's server stands; null if it has none. */
+    upload: UploadStatus? = null,
+    onRetryUpload: () -> Unit = {},
     /** Replaces the title and stats while a trim is set up. */
     trim: TrimControls? = null,
 ) {
@@ -205,6 +209,34 @@ fun TrackSheet(
                 modifier = Modifier.padding(horizontal = EdgePadding, vertical = 8.dp),
             )
         }
+
+        if (upload != null) UploadLine(upload, onRetryUpload)
+    }
+}
+
+/** One line under the date: how the upload went, with Retry where trying again can help. */
+@Composable
+private fun UploadLine(status: UploadStatus, onRetry: () -> Unit) {
+    val text = when (status) {
+        UploadStatus.QUEUED -> R.string.upload_queued
+        UploadStatus.UPLOADING -> R.string.upload_uploading
+        UploadStatus.UPLOADED -> R.string.upload_uploaded
+        UploadStatus.WRONG_SETTINGS -> R.string.upload_wrong_settings
+        UploadStatus.TOO_BIG -> R.string.upload_too_big
+        UploadStatus.REJECTED -> R.string.upload_rejected
+    }
+    val canRetry = status != UploadStatus.UPLOADED && status != UploadStatus.UPLOADING
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(start = EdgePadding, end = 8.dp),
+    ) {
+        Text(
+            text = stringResource(text),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+        )
+        if (canRetry) TextButton(onClick = onRetry) { Text(stringResource(R.string.upload_retry)) }
     }
 }
 

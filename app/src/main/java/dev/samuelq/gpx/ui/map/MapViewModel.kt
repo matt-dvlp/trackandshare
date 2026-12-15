@@ -24,6 +24,8 @@ import dev.samuelq.gpx.data.track.TrackEdit
 import dev.samuelq.gpx.data.track.TrackLoadException
 import dev.samuelq.gpx.data.track.TrackRepository
 import dev.samuelq.gpx.data.track.title
+import dev.samuelq.gpx.data.upload.UploadEntry
+import dev.samuelq.gpx.data.upload.WorkoutUploader
 import dev.samuelq.gpx.di.appContainer
 import dev.samuelq.gpx.ui.library.sortedFor
 import dev.samuelq.gpx.ui.settings.message
@@ -101,7 +103,16 @@ class MapViewModel(
     settings: SettingsRepository,
     /** For analysing the recording; a parameter so tests can substitute one. */
     analysis: CoroutineDispatcher = Dispatchers.Default,
+    private val uploader: WorkoutUploader? = null,
 ) : ViewModel() {
+
+    /** Where each recording's upload stands, by track row id; empty when uploads are unavailable. */
+    val uploads: StateFlow<Map<Long, UploadEntry>> =
+        uploader?.entries ?: MutableStateFlow<Map<Long, UploadEntry>>(emptyMap())
+
+    fun retryUpload(id: Long) {
+        uploader?.retry(id)
+    }
 
     val basemaps: StateFlow<List<OfflineMap>> = mapStore.maps
 
@@ -398,6 +409,7 @@ class MapViewModel(
                     controller = appContainer.recordingController,
                     mapStore = appContainer.mapStore,
                     settings = appContainer.settingsRepository,
+                    uploader = appContainer.workoutUploader,
                 )
             }
         }

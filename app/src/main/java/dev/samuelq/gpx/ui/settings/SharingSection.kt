@@ -138,7 +138,7 @@ private fun optionText(option: ShareOption): String = when (option) {
 
 /** A title with its value under it; a tap edits. */
 @Composable
-private fun ValueRow(title: String, value: String, onClick: () -> Unit) {
+internal fun ValueRow(title: String, value: String, onClick: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -172,7 +172,7 @@ private fun <T> ChoiceRow(title: String, value: String, choices: List<Pair<T, St
 }
 
 @Composable
-private fun TextDialog(
+internal fun TextDialog(
     title: String,
     initial: String,
     onSave: (String) -> Unit,

@@ -424,4 +424,20 @@
     <string name="settings_live_tail_none">Stop with the workout</string>
     <string name="settings_live_default">Share button starts with</string>
     <string name="settings_edit">Edit</string>
+
+    <string name="settings_section_upload">Workout upload</string>
+    <string name="settings_upload">Upload finished workouts</string>
+    <string name="settings_upload_explanation">Sends each workout you record, as a GPX file, to your own web address when you save it. Off by default; workouts recorded while it is off are never sent.</string>
+    <string name="settings_upload_url">Web address</string>
+    <string name="settings_upload_url_hint">https://example.com/workout</string>
+    <string name="settings_upload_token">Token</string>
+    <string name="settings_upload_token_explanation">Sent as a bearer token with each upload. Stored on this phone only.</string>
+
+    <string name="upload_queued">Waiting to upload</string>
+    <string name="upload_uploading">Uploading…</string>
+    <string name="upload_uploaded">Uploaded to your server</string>
+    <string name="upload_wrong_settings">Upload refused. Check the address and token in Settings.</string>
+    <string name="upload_too_big">Too big to upload</string>
+    <string name="upload_rejected">Your server did not accept this track</string>
+    <string name="upload_retry">Retry</string>
 </resources>

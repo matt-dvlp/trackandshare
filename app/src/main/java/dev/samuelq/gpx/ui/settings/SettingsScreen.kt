@@ -317,6 +317,9 @@ fun SettingsScreen(
             SharingSection(viewModel)
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            UploadSection(viewModel)
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SectionHeading(stringResource(R.string.settings_section_about))
 
             AppHeader(onOpenCommit = { openUrl(COMMIT_URL + it) })

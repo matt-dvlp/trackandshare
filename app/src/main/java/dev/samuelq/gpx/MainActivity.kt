@@ -41,6 +41,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Whatever couldn't be uploaded when the app was last used (no network then) gets another go. */
+    override fun onStart() {
+        super.onStart()
+        (application as GpxApplication).container.workoutUploader.kick()
+    }
+
     /** uiMode is handled here, so the bars' icons are redone for a theme switch. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

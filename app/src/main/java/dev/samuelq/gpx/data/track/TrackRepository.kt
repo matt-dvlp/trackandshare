@@ -84,6 +84,12 @@ class TrackRepository(
      */
     private val pendingDelete = MutableStateFlow<Set<Long>>(emptySet())
 
+    /** Told of each recording once it is saved (its row id), for the upload queue. Never fails a save. */
+    var onRecordingSaved: ((Long) -> Unit)? = null
+
+    /** Told of the rows a delete removed for good. */
+    var onDeleted: ((List<Long>) -> Unit)? = null
+
     /** Most recent first. Shared, so the map and the list wake one query between them. */
     val tracks: Flow<List<TrackEntity>> =
         combine(dao.observeByRecent(), pendingDelete) { all, pending -> all.filter { it.id !in pending } }
@@ -204,6 +210,7 @@ class TrackRepository(
                 )
                 insert(entity, staged, typed)
                     .also { settings.setLastRecordingCategory(typed.type) }
+                    .also { id -> runCatching { onRecordingSaved?.invoke(id) } }
             } finally {
                 staged.delete()
             }
@@ -287,6 +294,15 @@ class TrackRepository(
         }
     }
 
+    /**
+     * What an upload sends for track [id]: [fileToShare]'s copy and when the track started, or null if the
+     * track is gone.
+     */
+    suspend fun fileForUpload(id: Long): Pair<File, Long?>? = withContext(io) {
+        val entity = dao.byId(id) ?: return@withContext null
+        fileToShare(entity) to entity.startedAtEpochMillis
+    }
+
     /** The stored file as it leaves the app: name, category and colour live in the row, so they go in here. */
     private fun writeOut(entity: TrackEntity, input: InputStream, output: OutputStream) = relabeller.relabel(
         input,
@@ -362,6 +378,7 @@ class TrackRepository(
             entities.forEach(::deleteFile)
             ids.forEach(cache::delete)
             pendingDelete.update { it - ids.toSet() }
+            runCatching { onDeleted?.invoke(ids.toList()) }
         }
     }
 

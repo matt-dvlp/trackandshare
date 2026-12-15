@@ -13,10 +13,17 @@ import dev.samuelq.gpx.data.settings.SettingsRepository
 import dev.samuelq.gpx.data.share.SharingController
 import dev.samuelq.gpx.data.share.SharingSettingsRepository
 import dev.samuelq.gpx.data.track.TrackRepository
+import dev.samuelq.gpx.data.upload.HttpWorkoutTransport
+import dev.samuelq.gpx.data.upload.PrefsUploadStore
+import dev.samuelq.gpx.data.upload.UploadConfig
+import dev.samuelq.gpx.data.upload.UploadFile
+import dev.samuelq.gpx.data.upload.WorkoutUploader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Manual dependency wiring: the graph is a handful of objects, too few for Hilt. */
@@ -30,7 +37,26 @@ class AppContainer(context: Context) {
     private val database by lazy { GpxDatabase.create(appContext) }
 
     val trackRepository by lazy {
-        TrackRepository(appContext, database.trackDao(), settingsRepository, applicationScope)
+        TrackRepository(appContext, database.trackDao(), settingsRepository, applicationScope).also { repository ->
+            repository.onRecordingSaved = { id -> workoutUploader.enqueue(id) }
+            repository.onDeleted = { ids -> workoutUploader.forget(ids) }
+        }
+    }
+
+    /** Sends each finished recording to the user's own server, when that is switched on. */
+    val workoutUploader by lazy {
+        WorkoutUploader(
+            store = PrefsUploadStore(appContext),
+            transport = HttpWorkoutTransport(),
+            source = { id ->
+                trackRepository.fileForUpload(id)?.let { (file, startedAt) -> UploadFile(file, startedAt) }
+            },
+            config = {
+                val settings = sharingSettings.settings.value
+                UploadConfig(settings.uploadEnabled, settings.uploadUrl, sharingSettings.uploadToken())
+            },
+            scope = applicationScope,
+        )
     }
 
     val locationSource = LocationSource(appContext)
@@ -56,6 +82,19 @@ class AppContainer(context: Context) {
         applicationScope.launch(start = CoroutineStart.UNDISPATCHED) {
             recordingRecovery.claimAtLaunch()
             recordingRecovery.purgeDiscarded()
+        }
+    }
+
+    /**
+     * Sends what is waiting at launch, and again whenever the upload's address, token or switch changes
+     * (which also gives another go to uploads the server refused for their credentials).
+     */
+    fun startUploads() {
+        applicationScope.launch {
+            sharingSettings.settings
+                .map { Triple(it.uploadEnabled, it.uploadUrl, it.uploadVersion) }
+                .distinctUntilChanged()
+                .collect { workoutUploader.onSettingsOrStart() }
         }
     }
 

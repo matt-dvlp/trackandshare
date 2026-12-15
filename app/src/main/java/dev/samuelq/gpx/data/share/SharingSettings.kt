@@ -32,9 +32,18 @@ data class SharingSettings(
     val tailMinutes: Int = DEFAULT_TAIL_MINUTES,
     /** What the share button offers first. */
     val defaultOption: ShareOption = ShareOption.MIN_30,
+    /** Finished recordings are sent to [uploadUrl]. */
+    val uploadEnabled: Boolean = false,
+    val uploadUrl: String = "",
+    val hasUploadToken: Boolean = false,
+    /** Counts every change to the upload's address, token or switch, so a refused upload tries again. */
+    val uploadVersion: Int = 0,
 ) {
     /** Sharing can be started: on, with a web address to send to. */
     val available: Boolean get() = liveEnabled && isHttpsUrl(liveUrl)
+
+    /** Finished workouts can be uploaded: on, with a web address to send to. */
+    val uploadAvailable: Boolean get() = uploadEnabled && isHttpsUrl(uploadUrl)
 
     companion object {
         const val DEFAULT_INTERVAL_MINUTES = 1
@@ -72,6 +81,29 @@ class SharingSettingsRepository(context: Context) {
     /** For the editor and the sender only. */
     fun liveToken(): String = secrets.getString(KEY_LIVE_TOKEN, null).orEmpty()
 
+    fun setUploadEnabled(on: Boolean) = update {
+        putBoolean(KEY_UPLOAD_ENABLED, on)
+        bumpUploadVersion()
+    }
+
+    fun setUploadUrl(url: String) = update {
+        putString(KEY_UPLOAD_URL, url.trim())
+        bumpUploadVersion()
+    }
+
+    /** Blank removes it. */
+    fun setUploadToken(token: String) {
+        secrets.edit { if (token.isBlank()) remove(KEY_UPLOAD_TOKEN) else putString(KEY_UPLOAD_TOKEN, token.trim()) }
+        update { bumpUploadVersion() }
+    }
+
+    /** For the editor and the uploader only. */
+    fun uploadToken(): String = secrets.getString(KEY_UPLOAD_TOKEN, null).orEmpty()
+
+    private fun SharedPreferences.Editor.bumpUploadVersion() {
+        putInt(KEY_UPLOAD_VERSION, prefs.getInt(KEY_UPLOAD_VERSION, 0) + 1)
+    }
+
     fun setIntervalMinutes(minutes: Int) = update { putInt(KEY_INTERVAL, minutes.coerceIn(1, 2)) }
 
     fun setShareWithEveryWorkout(on: Boolean) = update { putBoolean(KEY_AUTO, on) }
@@ -95,6 +127,10 @@ class SharingSettingsRepository(context: Context) {
         defaultOption = prefs.getString(KEY_DEFAULT_OPTION, null)
             ?.let { name -> ShareOption.entries.firstOrNull { it.name == name } }
             ?: ShareOption.MIN_30,
+        uploadEnabled = prefs.getBoolean(KEY_UPLOAD_ENABLED, false),
+        uploadUrl = prefs.getString(KEY_UPLOAD_URL, null).orEmpty(),
+        hasUploadToken = secrets.getString(KEY_UPLOAD_TOKEN, null).isNullOrBlank().not(),
+        uploadVersion = prefs.getInt(KEY_UPLOAD_VERSION, 0),
     )
 
     private companion object {
@@ -107,5 +143,9 @@ class SharingSettingsRepository(context: Context) {
         const val KEY_AUTO = "share_with_every_workout"
         const val KEY_TAIL = "tail_minutes"
         const val KEY_DEFAULT_OPTION = "default_option"
+        const val KEY_UPLOAD_ENABLED = "upload_enabled"
+        const val KEY_UPLOAD_URL = "upload_url"
+        const val KEY_UPLOAD_TOKEN = "upload_token"
+        const val KEY_UPLOAD_VERSION = "upload_version"
     }
 }

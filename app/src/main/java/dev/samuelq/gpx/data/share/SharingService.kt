@@ -94,11 +94,14 @@ class SharingService : Service() {
                 }
             }
             launch {
+                var ticks = 0
                 while (true) {
                     delay(TICK_MILLIS)
                     controller.tick()
                     // Retries what's waiting once a failed send's pause is over.
                     if (sender.pending > 0) wake.trySend(Unit)
+                    // A finished workout that couldn't be uploaded (no network) goes while this is still running.
+                    if (++ticks % UPLOAD_EVERY_TICKS == 0) container.workoutUploader.kick()
                 }
             }
             launch {
@@ -164,6 +167,9 @@ class SharingService : Service() {
 
         private const val TAG = "SharingService"
         private const val TICK_MILLIS = 15_000L
+
+        /** A minute: often enough to catch the network coming back, not so often it cuts a retry pause short. */
+        private const val UPLOAD_EVERY_TICKS = 4
         private const val MINUTE_MILLIS = 60_000L
     }
 }

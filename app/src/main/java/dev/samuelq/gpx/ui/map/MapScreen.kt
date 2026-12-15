@@ -162,6 +162,7 @@ fun MapScreen(
     val isRecording by remember { derivedStateOf { recording.value is RecordingState.Active } }
     val basemaps by viewModel.basemaps.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val uploads by viewModel.uploads.collectAsStateWithLifecycle()
     val locating by location.locating.collectAsStateWithLifecycle()
     val position by location.position.collectAsStateWithLifecycle()
 
@@ -757,6 +758,8 @@ fun MapScreen(
                         loaded = focused.track,
                         title = sheetTitle,
                         startedAtEpochMillis = state.entity(focused.track.id)?.startedAtEpochMillis,
+                        upload = uploads[focused.track.id]?.status,
+                        onRetryUpload = { viewModel.retryUpload(focused.track.id) },
                         routeColor = sheetColor,
                         maxHeight = maxHeight,
                         selectedIndex = screen.selectedIndex,

@@ -65,6 +65,10 @@ class SettingsViewModel(
     fun setShareWithEveryWorkout(on: Boolean) = sharingRepository.setShareWithEveryWorkout(on)
     fun setShareTail(minutes: Int) = sharingRepository.setTailMinutes(minutes)
     fun setShareDefault(option: ShareOption) = sharingRepository.setDefaultOption(option)
+    fun setUploadEnabled(on: Boolean) = sharingRepository.setUploadEnabled(on)
+    fun setUploadUrl(url: String) = sharingRepository.setUploadUrl(url)
+    fun setUploadToken(token: String) = sharingRepository.setUploadToken(token)
+    fun uploadToken(): String = sharingRepository.uploadToken()
 
     /** Maps run to tens of megabytes, so the copy takes visible seconds. */
     private val _importing = MutableStateFlow(false)
