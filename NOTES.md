@@ -6,8 +6,8 @@ that can be changed during the recording. Name **Track & Share**; repo/folder/id
 Index: `~/apps/README.md`. General lessons: `~/apps/LESSONS-ANDROID.md`.
 
 ## Where / how
-- Clone: `~/apps/trackandshare`, branch `master`. `origin` = matt-dvlp/trackandshare, `upstream` = Samq64/OfflineGPX (pull upstream changes with `git fetch upstream && git merge upstream/master`).
-- applicationId `app.trackandshare` (installs next to upstream `dev.samuelq.gpx`). Code namespace stays `dev.samuelq.gpx` on purpose (easier upstream merges). All `packageName` uses in code are consistent with that.
+- Clone: `~/apps/trackandshare`, branch `master`. `origin` = matt-dvlp/trackandshare, `upstream` = Samq64/OfflineGPX, **reference only: we do not merge it any more (decided 2026-12-15, too many edits)**. If an upstream fix is wanted, port it by hand (`git fetch upstream`, read the diff).
+- applicationId `app.trackandshare` (installs next to upstream `dev.samuelq.gpx`). Code namespace still `dev.samuelq.gpx` (kept only for the diff size; no upstream merges any more, so renaming it is optional and purely cosmetic). All `packageName` uses in code are consistent with that.
 - CI: `.github/workflows/build-apk.yml` runs unit tests, then signed minified release APK, publishes release `trackandshare-latest`:
   https://github.com/matt-dvlp/trackandshare/releases/download/trackandshare-latest/trackandshare.apk
 - versionCode = 100 + GITHUB_RUN_NUMBER; versionName 0.4.0-wm.
