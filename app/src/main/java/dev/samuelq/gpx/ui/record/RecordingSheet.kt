@@ -129,6 +129,7 @@ private fun RecordingHeader(
         val waiting = state.status == RecordingStatus.WAITING
         val status = when (state.status) {
             RecordingStatus.PAUSED -> stringResource(R.string.record_notification_paused)
+            RecordingStatus.AUTO_PAUSED -> stringResource(R.string.record_auto_paused)
             RecordingStatus.LOCATION_OFF -> stringResource(R.string.record_location_is_off)
             RecordingStatus.RECORDING -> stringResource(R.string.record_notification_active)
             RecordingStatus.WAITING ->

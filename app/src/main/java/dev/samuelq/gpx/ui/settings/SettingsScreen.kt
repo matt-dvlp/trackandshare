@@ -96,6 +96,7 @@ import dev.samuelq.gpx.R
 import dev.samuelq.gpx.core.model.UnitSystem
 import dev.samuelq.gpx.data.map.OfflineMap
 import dev.samuelq.gpx.data.settings.AppTheme
+import dev.samuelq.gpx.data.settings.AutoPause
 import dev.samuelq.gpx.data.settings.Settings
 import dev.samuelq.gpx.ui.BackButton
 import dev.samuelq.gpx.ui.BarInsets
@@ -313,6 +314,33 @@ fun SettingsScreen(
                 explanation = stringResource(R.string.track_colors_explanation),
                 onClick = onOpenTrackColors,
             )
+
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SectionHeading(stringResource(R.string.settings_section_recording))
+            Setting(
+                title = stringResource(R.string.settings_auto_pause),
+                explanation = stringResource(R.string.settings_auto_pause_explanation),
+            ) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    for (level in 0..AutoPause.LEVELS) {
+                        SegmentedButton(
+                            selected = settings.autoPauseLevel == level,
+                            onClick = { viewModel.setAutoPauseLevel(level) },
+                            shape = SegmentedButtonDefaults.itemShape(index = level, count = AutoPause.LEVELS + 1),
+                        ) {
+                            val speed = AutoPause.label(level, settings.units)
+                            Text(
+                                when {
+                                    speed == null -> stringResource(R.string.settings_auto_pause_off)
+                                    settings.units == UnitSystem.METRIC ->
+                                        stringResource(R.string.settings_auto_pause_kmh, speed)
+                                    else -> stringResource(R.string.settings_auto_pause_mph, speed)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SharingSection(viewModel)

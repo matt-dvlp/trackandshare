@@ -19,7 +19,25 @@ data class Settings(
     val routeColorsDark: List<Int> = RouteColors.DARK,
     /** While following, the direction of travel is up. */
     val turnToHeading: Boolean = true,
+    /** 0 is off; 1 to 3 pick one of [AutoPause]'s speeds, in the units' own. */
+    val autoPauseLevel: Int = 0,
 )
+
+/** The speed a recording pauses itself below, which it needs to pick up again 1.5 times over. */
+object AutoPause {
+    const val LEVELS = 3
+    private val KMH = doubleArrayOf(2.0, 3.0, 5.0)
+    private val MPH = doubleArrayOf(1.0, 2.0, 3.0)
+
+    /** What the level is named in [units]: 2 km/h or 1 mph. Null for off. */
+    fun label(level: Int, units: UnitSystem): Int? =
+        if (level in 1..LEVELS) (if (units == UnitSystem.METRIC) KMH else MPH)[level - 1].toInt() else null
+
+    /** Null for off. */
+    fun metersPerSecond(level: Int, units: UnitSystem): Double? = label(level, units)?.let {
+        it * (if (units == UnitSystem.METRIC) 1000.0 else 1609.344) / 3600.0
+    }
+}
 
 /** Light or dark, or the system's. Stored by name. */
 enum class AppTheme {
@@ -103,6 +121,8 @@ class SettingsRepository(context: Context) {
 
     fun setTurnToHeading(turn: Boolean) = update { putBoolean(KEY_TURN_TO_HEADING, turn) }
 
+    fun setAutoPauseLevel(level: Int) = update { putInt(KEY_AUTO_PAUSE, level.coerceIn(0, AutoPause.LEVELS)) }
+
     /** Null restores the default. Keyed by the slot's name, which is never renamed. */
     fun setRouteColor(dark: Boolean, slot: RouteColor, argb: Int?) = update {
         val key = routeColorKey(dark, slot)
@@ -133,6 +153,7 @@ class SettingsRepository(context: Context) {
         routeColorsLight = readRouteColors(dark = false),
         routeColorsDark = readRouteColors(dark = true),
         turnToHeading = prefs.getBoolean(KEY_TURN_TO_HEADING, Settings().turnToHeading),
+        autoPauseLevel = prefs.getInt(KEY_AUTO_PAUSE, 0).coerceIn(0, AutoPause.LEVELS),
     )
 
     private fun readRouteColors(dark: Boolean): List<Int> {
@@ -149,6 +170,7 @@ class SettingsRepository(context: Context) {
         const val KEY_LAST_RECORDING_CATEGORY = "last_recording_category"
         const val KEY_THEME = "theme"
         const val KEY_TURN_TO_HEADING = "turn_to_heading"
+        const val KEY_AUTO_PAUSE = "auto_pause_level"
 
         fun routeColorKey(dark: Boolean, slot: RouteColor) = "route_color_${if (dark) "dark" else "light"}_${slot.name}"
     }

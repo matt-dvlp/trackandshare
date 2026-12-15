@@ -68,6 +68,27 @@ internal class RecordingSession(private val clock: () -> Long) {
     /** A continued track's new leg has no point or waypoint yet, so there is nothing to save over the row. */
     var untouched = false
 
+    /**
+     * The speed below which the recording pauses itself, and above [RESUME_FACTOR] times which it carries on;
+     * null for off. Set before each fix, so a change in settings applies at once.
+     */
+    var autoPauseMps: Double? = null
+
+    /** Slowed to a stop: nothing is logged and the clock stands still, but fixes still come to notice moving again. */
+    var autoPaused = false
+        private set
+
+    /** Fix time in seconds since speed first fell below the limit. */
+    private var belowSince: Double? = null
+
+    /** While auto-paused: where it stopped, the last moved-to position, and the distance since, unlogged. */
+    private var stoppedAt: TrackPoint? = null
+    private var shadowAnchor: TrackPoint? = null
+    private var shadowMeters = 0.0
+
+    /** What the service has yet to write to the log after a fix. */
+    private var autoPauseEvent: AutoPauseEvent? = null
+
     /** Stop was asked for; fixes wait on the answer. */
     private val held: Boolean get() = heldAt != null
 
@@ -116,6 +137,11 @@ internal class RecordingSession(private val clock: () -> Long) {
 
         // A still point is the anchor re-stamped, so it gets this fix's accuracy, not the anchor's.
         val point = filter.pointFor(fix)?.copy(accuracyMeters = fix.accuracyMeters)
+        val autoPause = autoPauseMps
+        if (autoPaused) {
+            if (autoPause != null && !movingAgain(point, at, autoPause)) return null
+            endAutoPause()
+        }
         if (point != null) {
             untouched = false
             if (startedAt == null) startedAt = clock()
@@ -131,7 +157,75 @@ internal class RecordingSession(private val clock: () -> Long) {
 
         speedWindow.add(at.toEpochMilli() / 1000.0, distanceMeters)
         currentSpeedMps = speedWindow.speedMps
+        if (autoPause != null) checkAutoPause(at, autoPause)
         return point
+    }
+
+    /** Takes what the last fix did to the auto-pause, to write to the log. */
+    fun takeAutoPause(): AutoPauseEvent? = autoPauseEvent.also { autoPauseEvent = null }
+
+    /** Slow for [AUTO_PAUSE_DWELL_SECONDS] on end, so a light or a pause for breath doesn't cut a segment. */
+    private fun checkAutoPause(at: Instant, limit: Double) {
+        if (untouched || lastPoint == null) return
+        val seconds = at.toEpochMilli() / 1000.0
+        val speed = currentSpeedMps
+        if (speed == null || speed >= limit) {
+            belowSince = null
+            return
+        }
+        val since = belowSince ?: seconds.also { belowSince = it }
+        if (seconds - since < AUTO_PAUSE_DWELL_SECONDS) return
+
+        // The log ends where it stood still, as Pause does; the filter and its anchor stay, to see the next step.
+        autoPauseEvent = AutoPauseEvent(closing = closeAt(at), paused = true)
+        autoPaused = true
+        pausedAt = clock()
+        tracePoints.startSegment()
+        distanceFrom = null
+        currentSpeedMps = null
+        speedWindow.reset()
+        belowSince = null
+        stoppedAt = lastPoint
+        shadowAnchor = lastPoint
+        shadowMeters = 0.0
+    }
+
+    /**
+     * Whether [point] says it is on the move again: the speed of what the filter lets through, unlogged,
+     * back over the limit's 1.5 times, or [AUTO_PAUSE_DRIFT_METERS] from where it stopped, so a slow
+     * stroll doesn't lose its distance.
+     */
+    private fun movingAgain(point: TrackPoint?, at: Instant, limit: Double): Boolean {
+        if (point != null) {
+            val anchor = shadowAnchor
+            if (anchor != null && (point.latitude != anchor.latitude || point.longitude != anchor.longitude)) {
+                shadowMeters += haversineMeters(anchor, point)
+            }
+            shadowAnchor = point
+        }
+        speedWindow.add(at.toEpochMilli() / 1000.0, shadowMeters)
+        val origin = stoppedAt
+        if (point != null && origin != null && haversineMeters(origin, point) >= AUTO_PAUSE_DRIFT_METERS) return true
+        val speed = speedWindow.speedMps
+        return speed != null && speed >= limit * RESUME_FACTOR
+    }
+
+    /** The clock carries on from where it stopped; the next point begins the segment the pause started. */
+    private fun endAutoPause() {
+        autoPaused = false
+        val from = pausedAt
+        if (from != null) startedAt = startedAt?.plus(clock() - from)
+        pausedAt = null
+        clearAutoPause()
+        speedWindow.reset()
+        autoPauseEvent = AutoPauseEvent(closing = null, paused = false)
+    }
+
+    private fun clearAutoPause() {
+        belowSince = null
+        stoppedAt = null
+        shadowAnchor = null
+        shadowMeters = 0.0
     }
 
     /**
@@ -154,7 +248,7 @@ internal class RecordingSession(private val clock: () -> Long) {
      * at the last fix to move. Null if paused or there is nothing to repeat.
      */
     private fun closeAt(at: Instant): TrackPoint? {
-        if (paused || held || untouched) return null
+        if (paused || held || untouched || autoPaused) return null
         val last = lastPoint?.takeIf { it.time?.isBefore(at) == true } ?: return null
         return last.copy(time = at).also(::logged)
     }
@@ -178,7 +272,11 @@ internal class RecordingSession(private val clock: () -> Long) {
     fun pause(at: Instant): TrackPoint? {
         val closing = closeAt(at)
         paused = true
-        pausedAt = clock()
+        // From the auto-pause's own start, if there was one: the clock has stood still since.
+        if (pausedAt == null) pausedAt = clock()
+        autoPaused = false
+        autoPauseEvent = null
+        clearAutoPause()
         tracePoints.startSegment()
         distanceFrom = null
         currentSpeedMps = null
@@ -221,6 +319,7 @@ internal class RecordingSession(private val clock: () -> Long) {
 
     fun state() = RecordingState.Active(
         paused = paused,
+        autoPaused = autoPaused,
         pointCount = pointCount,
         distanceMeters = distanceMeters,
         totalSeconds = totalSeconds,
@@ -239,5 +338,17 @@ internal class RecordingSession(private val clock: () -> Long) {
     private companion object {
         /** Fixes between live-trace snapshots, since each re-projects every route on the map. */
         const val TRACE_PUBLISH_EVERY = 5
+
+        /** On top of the speed's own 10 s window. */
+        const val AUTO_PAUSE_DWELL_SECONDS = 10.0
+
+        /** Pauses at the limit and carries on a good step faster, so it doesn't flicker around it. */
+        const val RESUME_FACTOR = 1.5
+
+        /** Walking away from where it stopped carries on whatever the speed, so slow steps are not lost. */
+        const val AUTO_PAUSE_DRIFT_METERS = 25.0
     }
 }
+
+/** The log's part in an auto-pause: the point that ends the segment, then its break; or just the way back. */
+internal class AutoPauseEvent(val closing: TrackPoint?, val paused: Boolean)

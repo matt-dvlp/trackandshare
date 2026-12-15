@@ -403,4 +403,120 @@ class RecordingSessionTest {
         now = 340_000
         assertEquals(40.0, session.totalSeconds, 0.001)
     }
+
+    private val walking = 1.4
+    private val limit = 2.0 / 3.6
+
+    /** Seconds the auto-pause began and ended at, in the order they happened. */
+    private val paused = mutableListOf<Long>()
+    private val resumed = mutableListOf<Long>()
+
+    /** One fix a second from [from] to [to], [mps] on from [startMeters]; returns where it ends up. */
+    private fun go(session: RecordingSession, from: Long, to: Long, startMeters: Double, mps: Double): Double {
+        for (second in from..to) {
+            now = second * 1_000
+            session.onFix(fix(second, startMeters + mps * (second - from)))
+            session.takeAutoPause()?.let { if (it.paused) paused.add(second) else resumed.add(second) }
+        }
+        return startMeters + mps * (to - from)
+    }
+
+    @Test
+    fun `without the setting a stop is never paused`() {
+        val session = session()
+        val end = go(session, 0, 30, 0.0, walking)
+        go(session, 31, 120, end, 0.0)
+        assertFalse(session.autoPaused)
+        assertTrue(paused.isEmpty())
+    }
+
+    @Test
+    fun `standing still pauses itself, and the clock and log stand still with it`() {
+        val session = session().apply { autoPauseMps = limit }
+        val end = go(session, 0, 30, 0.0, walking)
+        assertFalse(session.autoPaused, "walking is not a stop")
+        go(session, 31, 70, end, 0.0)
+
+        assertTrue(session.autoPaused)
+        assertEquals(1, paused.size)
+        assertTrue(session.state().autoPaused)
+        assertEquals(RecordingStatus.AUTO_PAUSED, session.state().status)
+        val frozen = session.totalSeconds
+        val points = session.state().pointCount
+        assertTrue(frozen in 35.0..60.0, "stopped at $frozen s")
+
+        go(session, 71, 200, end, 0.0)
+        assertEquals(frozen, session.totalSeconds, 0.001)
+        assertEquals(points, session.state().pointCount, "nothing is logged while paused")
+        assertNull(session.hold(origin.plusSeconds(200)), "Stop doesn't stretch the log over the wait")
+    }
+
+    @Test
+    fun `moving again carries on in a new segment with the wait left out`() {
+        val session = session().apply { autoPauseMps = limit }
+        val end = go(session, 0, 30, 0.0, walking)
+        go(session, 31, 100, end, 0.0)
+        go(session, 101, 130, end, walking)
+
+        assertFalse(session.autoPaused)
+        assertEquals(1, resumed.size)
+        assertEquals(2, session.trace().segmentCount)
+        val waited = (resumed.single() - paused.single()).toDouble()
+        assertEquals(130.0 - waited, session.totalSeconds, 0.001)
+        assertEquals(RecordingStatus.RECORDING, session.state().status)
+    }
+
+    @Test
+    fun `a slow stroll off from where it stopped still gets going`() {
+        val session = session().apply { autoPauseMps = limit }
+        val end = go(session, 0, 30, 0.0, walking)
+        go(session, 31, 80, end, 0.0)
+        assertTrue(session.autoPaused)
+        // 0.4 m/s is under the limit: only the distance from the stop brings it back.
+        go(session, 81, 140, end, 0.4)
+        assertFalse(session.autoPaused)
+        assertEquals(1, resumed.size)
+    }
+
+    @Test
+    fun `Pause while auto-paused is a full pause that keeps the clock where it stopped`() {
+        val session = session().apply { autoPauseMps = limit }
+        val end = go(session, 0, 30, 0.0, walking)
+        go(session, 31, 80, end, 0.0)
+        val frozen = session.totalSeconds
+
+        now = 100_000
+        assertNull(session.pause(origin.plusSeconds(100)), "the log already ends where it stopped")
+        assertTrue(session.paused)
+        assertFalse(session.autoPaused)
+        assertEquals(frozen, session.totalSeconds, 0.001)
+
+        now = 200_000
+        assertTrue(session.resume())
+        assertEquals(frozen, session.totalSeconds, 0.001)
+        now = 210_000
+        assertEquals(frozen + 10.0, session.totalSeconds, 0.001)
+    }
+
+    @Test
+    fun `turning it off mid-pause carries on at the next fix`() {
+        val session = session().apply { autoPauseMps = limit }
+        val end = go(session, 0, 30, 0.0, walking)
+        go(session, 31, 80, end, 0.0)
+        assertTrue(session.autoPaused)
+
+        session.autoPauseMps = null
+        go(session, 81, 82, end, 0.0)
+        assertFalse(session.autoPaused)
+        assertTrue(session.timing)
+    }
+
+    @Test
+    fun `a continued leg is not auto-paused before it has a point`() {
+        val session = session().apply { autoPauseMps = limit }
+        savedLeg(session)
+        now = 100_000
+        assertNull(session.takeAutoPause())
+        assertFalse(session.autoPaused)
+    }
 }

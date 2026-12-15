@@ -11,6 +11,7 @@ import dev.samuelq.gpx.R
 import dev.samuelq.gpx.core.analysis.TrackAnalyzer
 import dev.samuelq.gpx.core.model.TrackPoint
 import dev.samuelq.gpx.core.model.TrackPoints
+import dev.samuelq.gpx.data.settings.AutoPause
 import dev.samuelq.gpx.data.track.RouteColor
 import dev.samuelq.gpx.data.track.TrackLabel
 import java.io.IOException
@@ -258,6 +259,9 @@ class RecordingService : Service() {
 
     private fun onFix(fix: TrackPoint) {
         val session = session ?: return
+        container.settingsRepository.settings.value.let {
+            session.autoPauseMps = AutoPause.metersPerSecond(it.autoPauseLevel, it.units)
+        }
         session.onFix(fix)?.let { point ->
             wal?.append(point)
             // Not for a continued track: the server already has its file, so it would ignore them.
@@ -268,6 +272,14 @@ class RecordingService : Service() {
                 // With the line, so the first fix flips the status as the puck appears.
                 publish()
             }
+        }
+        session.takeAutoPause()?.let { event ->
+            event.closing?.let { wal?.append(it) }
+            // Marked now, so a recovered file shows the break even if the app dies waiting.
+            if (event.paused) wal?.appendBreak()
+            publishTrace(session)
+            publish()
+            notifications.update(notificationContent())
         }
         // Otherwise the ticker publishes: fixes come about as often, but out of step with it.
     }

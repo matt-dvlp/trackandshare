@@ -86,6 +86,8 @@ class SettingsViewModel(
 
     fun setTurnToHeading(turn: Boolean) = repository.setTurnToHeading(turn)
 
+    fun setAutoPauseLevel(level: Int) = repository.setAutoPauseLevel(level)
+
     fun setRouteColor(dark: Boolean, slot: RouteColor, argb: Int?) = repository.setRouteColor(dark, slot, argb)
 
     fun importMaps(uris: List<Uri>) {

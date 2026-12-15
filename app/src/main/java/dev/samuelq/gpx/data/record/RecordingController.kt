@@ -20,9 +20,11 @@ sealed interface RecordingState {
 
     data class Active(
         val paused: Boolean,
+        /** Slowed to a stop and waiting to see it move again; the GPS is still on. */
+        val autoPaused: Boolean = false,
         val pointCount: Int,
         val distanceMeters: Double,
-        /** Wall-clock time since the first point, pauses included. */
+        /** What the segments add up to: pauses and the gaps between legs are left out. */
         val totalSeconds: Double,
         val lastPoint: TrackPoint?,
         val currentSpeedMps: Double?,
@@ -46,6 +48,7 @@ sealed interface RecordingState {
         val status: RecordingStatus
             get() = when {
                 paused -> RecordingStatus.PAUSED
+                autoPaused -> RecordingStatus.AUTO_PAUSED
                 locationOff -> RecordingStatus.LOCATION_OFF
                 lastPoint != null -> RecordingStatus.RECORDING
                 else -> RecordingStatus.WAITING
@@ -54,7 +57,7 @@ sealed interface RecordingState {
 }
 
 /** Waiting covers a weak signal, which the sheet details from the accuracy. */
-enum class RecordingStatus { WAITING, RECORDING, LOCATION_OFF, PAUSED }
+enum class RecordingStatus { WAITING, RECORDING, LOCATION_OFF, PAUSED, AUTO_PAUSED }
 
 /** Delivered once. */
 sealed interface RecordingEvent {

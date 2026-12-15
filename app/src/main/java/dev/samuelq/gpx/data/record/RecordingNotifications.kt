@@ -120,6 +120,7 @@ internal class RecordingNotifications(private val service: Service) {
                         RecordingStatus.RECORDING -> R.string.record_notification_active
                         RecordingStatus.LOCATION_OFF -> R.string.record_location_is_off
                         RecordingStatus.PAUSED -> R.string.record_notification_paused
+                        RecordingStatus.AUTO_PAUSED -> R.string.record_auto_paused
                     },
                 ),
             )
