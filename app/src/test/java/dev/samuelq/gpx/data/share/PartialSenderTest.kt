@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,7 +44,7 @@ class PartialSenderTest {
         val sender = partial()
         val start = 1_700_000_000_000L
         for (second in 0..130) sender.onPoint(point(start + second * 1000), "Cycling", ID)
-        advanceUntilIdle()
+        runCurrent()
         // At 0 s, 60 s and 120 s.
         assertEquals(3, bodies.size)
     }
@@ -53,7 +53,7 @@ class PartialSenderTest {
     fun `carries the recording id and activity`() = runTest(StandardTestDispatcher()) {
         val sender = partial()
         sender.onPoint(point(1_700_000_000_000L), "Cycling", ID)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, bodies.size)
         assertTrue(bodies[0].contains("\"track\":\"$ID\""))
         assertTrue(bodies[0].contains("\"activity\":\"Cycling\""))
@@ -66,7 +66,7 @@ class PartialSenderTest {
         val sender = partial()
         target = null
         sender.onPoint(point(1_700_000_000_000L), "Cycling", ID)
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(bodies.isEmpty())
     }
 
@@ -74,7 +74,7 @@ class PartialSenderTest {
     fun `sends nothing without a recording id`() = runTest(StandardTestDispatcher()) {
         val sender = partial()
         sender.onPoint(point(1_700_000_000_000L), "Cycling", null)
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(bodies.isEmpty())
     }
 
@@ -83,17 +83,17 @@ class PartialSenderTest {
         val sender = partial()
         answer = SendResult.RETRY
         sender.onPoint(point(1_700_000_000_000L), "Cycling", ID)
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(bodies.isEmpty())
         answer = SendResult.OK
         // Inside the pause nothing is tried; after it, the retry sends what was kept.
         now += 5_000
         sender.retry()
-        advanceUntilIdle()
+        runCurrent()
         assertTrue(bodies.isEmpty())
         now += 20_000
         sender.retry()
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(1, bodies.size)
     }
 
@@ -101,11 +101,11 @@ class PartialSenderTest {
     fun `a new recording starts again at once`() = runTest(StandardTestDispatcher()) {
         val sender = partial()
         sender.onPoint(point(1_700_000_000_000L), "Cycling", ID)
-        advanceUntilIdle()
+        runCurrent()
         sender.clear()
         // Seconds later by the clock: a throttle left over from before would drop it.
         sender.onPoint(point(1_700_000_005_000L), "Walking", "22222222-2222-4222-8222-222222222222")
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(2, bodies.size)
     }
 
@@ -114,7 +114,7 @@ class PartialSenderTest {
         val sender = partial()
         sender.onPoint(point(1_700_000_000_000L), "Cycling", ID)
         sender.onPoint(point(1_699_999_000_000L), "Cycling", ID)
-        advanceUntilIdle()
+        runCurrent()
         assertEquals(2, bodies.size)
     }
 
