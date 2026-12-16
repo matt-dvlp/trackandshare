@@ -96,6 +96,7 @@ import dev.samuelq.gpx.R
 import dev.samuelq.gpx.core.model.UnitSystem
 import dev.samuelq.gpx.data.map.OfflineMap
 import dev.samuelq.gpx.data.settings.AppTheme
+import dev.samuelq.gpx.data.settings.MapStyle
 import dev.samuelq.gpx.data.settings.AutoPause
 import dev.samuelq.gpx.data.settings.Settings
 import dev.samuelq.gpx.ui.BackButton
@@ -302,6 +303,29 @@ fun SettingsScreen(
                                         AppTheme.SYSTEM -> R.string.settings_theme_system
                                         AppTheme.LIGHT -> R.string.settings_theme_light
                                         AppTheme.DARK -> R.string.settings_theme_dark
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+            Setting(
+                title = stringResource(R.string.settings_map_style),
+                explanation = stringResource(R.string.settings_map_style_explanation),
+            ) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    MapStyle.entries.forEachIndexed { index, style ->
+                        SegmentedButton(
+                            selected = settings.mapStyle == style,
+                            onClick = { viewModel.setMapStyle(style) },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = MapStyle.entries.size),
+                        ) {
+                            Text(
+                                stringResource(
+                                    when (style) {
+                                        MapStyle.FLAT -> R.string.settings_map_style_flat
+                                        MapStyle.NATURAL -> R.string.settings_map_style_natural
                                     },
                                 ),
                             )

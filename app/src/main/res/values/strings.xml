@@ -250,6 +250,10 @@
     <string name="settings_about_tagline">Record and manage rides, runs and hikes on an offline map, with no internet permission at all.</string>
     <!-- %1$s is the version, e.g. 0.1.0; the commit follows it. -->
     <string name="settings_about_version">v%1$s</string>
+    <string name="settings_map_style">Map colors</string>
+    <string name="settings_map_style_explanation">Both follow the light or dark theme. Flat keeps the map quiet under your tracks; natural shades forest, grass, rock and water.</string>
+    <string name="settings_map_style_flat">Flat</string>
+    <string name="settings_map_style_natural">Natural</string>
     <string name="settings_maps_explanation">Manage .map file imports. Without one, tracks are drawn on a blank background.</string>
     <string name="settings_maps_export_failed">Couldn\'t export that map.</string>
     <string name="settings_maps_exported">Map exported.</string>

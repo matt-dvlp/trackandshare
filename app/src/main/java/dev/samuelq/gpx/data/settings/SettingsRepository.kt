@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class Settings(
     val units: UnitSystem = UnitSystem.METRIC,
     val theme: AppTheme = AppTheme.SYSTEM,
+    val mapStyle: MapStyle = MapStyle.FLAT,
     /** ARGB by [RouteColor.ordinal], for the light and dark themes. */
     val routeColorsLight: List<Int> = RouteColors.LIGHT,
     val routeColorsDark: List<Int> = RouteColors.DARK,
@@ -44,6 +45,15 @@ enum class AppTheme {
     SYSTEM,
     LIGHT,
     DARK,
+}
+
+/**
+ * How the basemap is coloured; each follows the light or dark theme. Flat takes the app's own
+ * colours and one green for all vegetation, natural uses atlas colours. Stored by name.
+ */
+enum class MapStyle {
+    FLAT,
+    NATURAL,
 }
 
 /** The library's order, which the map stacks by too, the list's top drawn on top. */
@@ -119,6 +129,8 @@ class SettingsRepository(context: Context) {
         )
     }
 
+    fun setMapStyle(style: MapStyle) = update { putString(KEY_MAP_STYLE, style.name) }
+
     fun setTurnToHeading(turn: Boolean) = update { putBoolean(KEY_TURN_TO_HEADING, turn) }
 
     fun setAutoPauseLevel(level: Int) = update { putInt(KEY_AUTO_PAUSE, level.coerceIn(0, AutoPause.LEVELS)) }
@@ -150,6 +162,9 @@ class SettingsRepository(context: Context) {
         theme = prefs.getString(KEY_THEME, null)
             ?.let { name -> AppTheme.entries.firstOrNull { it.name == name } }
             ?: AppTheme.SYSTEM,
+        mapStyle = prefs.getString(KEY_MAP_STYLE, null)
+            ?.let { name -> MapStyle.entries.firstOrNull { it.name == name } }
+            ?: MapStyle.FLAT,
         routeColorsLight = readRouteColors(dark = false),
         routeColorsDark = readRouteColors(dark = true),
         turnToHeading = prefs.getBoolean(KEY_TURN_TO_HEADING, Settings().turnToHeading),
@@ -169,6 +184,7 @@ class SettingsRepository(context: Context) {
         const val KEY_TRACK_SORT_DESCENDING = "track_sort_descending"
         const val KEY_LAST_RECORDING_CATEGORY = "last_recording_category"
         const val KEY_THEME = "theme"
+        const val KEY_MAP_STYLE = "map_style"
         const val KEY_TURN_TO_HEADING = "turn_to_heading"
         const val KEY_AUTO_PAUSE = "auto_pause_level"
 

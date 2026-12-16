@@ -13,6 +13,7 @@ import dev.samuelq.gpx.data.map.MapImportResult
 import dev.samuelq.gpx.data.map.MapStore
 import dev.samuelq.gpx.data.map.OfflineMap
 import dev.samuelq.gpx.data.settings.AppTheme
+import dev.samuelq.gpx.data.settings.MapStyle
 import dev.samuelq.gpx.data.settings.Settings
 import dev.samuelq.gpx.data.settings.SettingsRepository
 import dev.samuelq.gpx.data.share.ShareOption
@@ -83,6 +84,8 @@ class SettingsViewModel(
     fun setUnits(units: UnitSystem) = repository.setUnits(units)
 
     fun setTheme(theme: AppTheme) = repository.setTheme(theme)
+
+    fun setMapStyle(style: MapStyle) = repository.setMapStyle(style)
 
     fun setTurnToHeading(turn: Boolean) = repository.setTurnToHeading(turn)
 

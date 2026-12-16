@@ -16,6 +16,8 @@ object MapRenderTheme {
     /**
      * @param textScale the user's font scale, which VTM's fixed label sizes don't follow.
      * @param contourLabels whether to print heights, which files store in metres.
+     * @param natural atlas colours, each kind of ground with its own: dark forest, light grass,
+     * rock, orange main roads. Off, the flat theme: one pale green and roads from [land].
      */
     fun xml(
         land: Color,
@@ -23,6 +25,7 @@ object MapRenderTheme {
         background: Color,
         textScale: Float = 1f,
         contourLabels: Boolean = true,
+        natural: Boolean = false,
     ): String {
         // Derived colours move away from the background, not toward black, or roads vanish in dark mode.
         val dark = background.luminance() < DARK_THRESHOLD
@@ -34,12 +37,12 @@ object MapRenderTheme {
             append("""map-background="#00000000" map-background-outside="${background.css()}">""")
 
             // Rules paint in document order, so this is the stacking order.
-            sea(land, dark)
-            vegetation(dark)
-            contours(dark)
-            water(dark)
+            sea(land, dark, natural)
+            if (natural) naturalGround(dark) else vegetation(dark)
+            contours(dark, natural)
+            water(dark, natural)
             buildings(land, dark)
-            roads(land, dark)
+            roads(land, dark, natural)
             labels(label, background, textScale, contourLabels, dark)
 
             append("</rendertheme>")
@@ -52,8 +55,8 @@ object MapRenderTheme {
      * The sea isn't a feature: coastal tiles get `sea`/`nosea` polygons and all-water tiles
      * `issea`. Undrawn, the ocean reads as land.
      */
-    private fun StringBuilder.sea(land: Color, dark: Boolean) {
-        area("natural", "issea|sea", waterBlue(dark))
+    private fun StringBuilder.sea(land: Color, dark: Boolean, natural: Boolean) {
+        area("natural", "issea|sea", waterBlue(dark, natural))
         area("natural", "nosea", land.css())
     }
 
@@ -72,11 +75,38 @@ object MapRenderTheme {
     }
 
     /**
+     * The natural style's ground, one colour per kind, under everything else. Painted widest
+     * first so the specific wins where kinds overlap: a park's tint never covers a forest or rock
+     * inside it. Rock and ice go last because they sit within the others.
+     */
+    private fun StringBuilder.naturalGround(dark: Boolean) {
+        val p = NaturalPalette
+        area("boundary", "protected_area|national_park", p.reserve(dark))
+        area("leisure", "nature_reserve", p.reserve(dark))
+        area("landuse", "farmland|farmyard|greenfield", p.farmland(dark))
+        area("landuse", "meadow|grass|orchard|recreation_ground|cemetery", p.grass(dark))
+        area("natural", "grassland", p.grass(dark))
+        area("natural", "scrub|heath|fell", p.scrub(dark))
+        area("leisure", "park|garden|golf_course|pitch|playground|dog_park", p.park(dark))
+        area("tourism", "camp_site", p.park(dark))
+        area("landuse", "forest", p.forest(dark))
+        area("natural", "wood", p.forest(dark))
+        area("natural", "beach|sand", p.sand(dark))
+        area("natural", "scree|bare_rock|shingle", p.rock(dark))
+        area("natural", "glacier", p.ice(dark))
+    }
+
+    /**
      * pyhgtmap's tags, which OpenAndroMaps files carry; mapsforge.org files have no contours.
      * Faint and under the water, so they read as ground rather than as ways.
      */
-    private fun StringBuilder.contours(dark: Boolean) {
-        val stroke = contourBrown(dark, if (dark) 0x99 else 0x66)
+    private fun StringBuilder.contours(dark: Boolean, natural: Boolean) {
+        // Over several greens they need more weight than over one pale one.
+        val alpha = when {
+            natural -> if (dark) 0xB0 else 0x99
+            else -> if (dark) 0x99 else 0x66
+        }
+        val stroke = contourBrown(dark, alpha)
         zoomedLine(
             selector = """<rule e="way" k="contour_ext" v="elevation_major">""",
             stroke = stroke,
@@ -90,8 +120,8 @@ object MapRenderTheme {
     }
 
     /** Areas and lines separately: a river given to an area renderer fills its course into a blob. */
-    private fun StringBuilder.water(dark: Boolean) {
-        val blue = waterBlue(dark)
+    private fun StringBuilder.water(dark: Boolean, natural: Boolean) {
+        val blue = waterBlue(dark, natural)
         append("""<rule e="way" k="natural" v="water" closed="yes"><area fill="$blue"/></rule>""")
         append("""<rule e="way" k="landuse" v="reservoir|basin" closed="yes"><area fill="$blue"/></rule>""")
         zoomedLine(
@@ -113,15 +143,15 @@ object MapRenderTheme {
     }
 
     /** Quietest first, so a motorway is never buried under a service road. No aeroway or ferry. */
-    private fun StringBuilder.roads(land: Color, dark: Boolean) {
+    private fun StringBuilder.roads(land: Color, dark: Boolean, natural: Boolean) {
         zoomedLine(
             selector = """<rule e="way" k="highway" v="residential|unclassified|living_street|service|pedestrian">""",
-            stroke = land.shifted(0.30f, dark).css(),
+            stroke = if (natural) NaturalPalette.minorRoad(dark) else land.shifted(0.30f, dark).css(),
             stops = MINOR_ROAD_STOPS,
         )
         zoomedLine(
             selector = """<rule e="way" k="highway" v="$MAJOR_ROADS">""",
-            stroke = land.shifted(0.45f, dark).css(),
+            stroke = if (natural) NaturalPalette.majorRoad(dark) else land.shifted(0.45f, dark).css(),
             stops = listOf(9 to 0.5f, 13 to 2f, 18 to 10f),
         )
 
@@ -137,7 +167,7 @@ object MapRenderTheme {
         // because mapsforge drops `footway=sidewalk`, so town sidewalks draw here too.
         zoomedLine(
             selector = """<rule e="way" k="highway" v="path|footway|cycleway|bridleway|track|steps">""",
-            stroke = pathBrown(dark),
+            stroke = if (natural) NaturalPalette.path(dark) else pathBrown(dark),
             stops = PATH_STOPS,
             dashes = "8,5",
         )
@@ -256,7 +286,8 @@ object MapRenderTheme {
     // --- Fixed colours ------------------------------------------------------------------
     // Water and vegetation ignore Material You: atlas convention outranks colour harmony.
 
-    internal fun waterBlue(dark: Boolean) = if (dark) "#16323f" else "#a6cbe3"
+    internal fun waterBlue(dark: Boolean, natural: Boolean = false) =
+        if (natural) NaturalPalette.water(dark) else if (dark) "#16323f" else "#a6cbe3"
 
     internal fun greenVegetation(dark: Boolean) = if (dark) "#1e3220" else "#d5e9cf"
 
@@ -273,9 +304,35 @@ object MapRenderTheme {
     /** Below this background luminance, derived colours move toward white. */
     private const val DARK_THRESHOLD = 0.35f
 
+    /** Whether a map drawn on [background] takes the dark palette. */
+    fun isDark(background: Color): Boolean = background.luminance() < DARK_THRESHOLD
+
+    /** The ground under the natural style: the land overlay and what the sea file leaves dry. */
+    fun naturalLand(dark: Boolean): Color = Color(if (dark) 0xFF2B2D28 else 0xFFECE8DD)
+
     /** VectorTileLoader's STROKE_INCREASE and STROKE_MIN_ZOOM; see [unscaled]. */
     private const val VTM_STROKE_INCREASE = 1.4
     private const val VTM_STROKE_MIN_ZOOM = 12
+}
+
+/**
+ * Fixed atlas colours for the natural style. The dark set is muted so roads, trails and labels,
+ * which step toward white there, still read; the light set follows the usual hiking-map greens.
+ */
+internal object NaturalPalette {
+    fun water(dark: Boolean) = if (dark) "#1f4d66" else "#9fd0e6"
+    fun forest(dark: Boolean) = if (dark) "#1b4526" else "#a8d198"
+    fun scrub(dark: Boolean) = if (dark) "#3d5733" else "#c6d6a2"
+    fun grass(dark: Boolean) = if (dark) "#3b6a37" else "#cdebb0"
+    fun park(dark: Boolean) = if (dark) "#2f7a46" else "#b9e3b0"
+    fun farmland(dark: Boolean) = if (dark) "#47573a" else "#eeedcf"
+    fun reserve(dark: Boolean) = if (dark) "#2f3b2c" else "#e0ecd3"
+    fun rock(dark: Boolean) = if (dark) "#5d574d" else "#e2d8cb"
+    fun sand(dark: Boolean) = if (dark) "#5c5440" else "#f3e6bd"
+    fun ice(dark: Boolean) = if (dark) "#58727e" else "#e3f1f7"
+    fun minorRoad(dark: Boolean) = if (dark) "#9a9c95" else "#8f8d86"
+    fun majorRoad(dark: Boolean) = if (dark) "#d9a14f" else "#e59a3c"
+    fun path(dark: Boolean) = if (dark) "#d09a74" else "#9a5532"
 }
 
 /** `#rrggbb`, with `Locale.ROOT` since it's a document token. */

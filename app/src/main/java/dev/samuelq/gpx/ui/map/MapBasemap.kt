@@ -37,7 +37,14 @@ internal class Basemap(
  * How a basemap is drawn: colours from the app theme, and [contourLabels] off in imperial,
  * since files store heights in metres and the theme can't convert.
  */
-internal data class BasemapStyle(val background: Color, val land: Color, val label: Color, val contourLabels: Boolean)
+internal data class BasemapStyle(
+    val background: Color,
+    val land: Color,
+    val label: Color,
+    val contourLabels: Boolean,
+    /** Atlas colours rather than the flat theme; [land] is then the natural ground. */
+    val natural: Boolean = false,
+)
 
 /**
  * Puts [maps] under the routes. [onAttached] hears each stage, so a build cancelled halfway
@@ -62,6 +69,7 @@ internal suspend fun Map.attachBasemap(
                         background = style.background,
                         textScale = density.fontScale,
                         contourLabels = style.contourLabels,
+                        natural = style.natural,
                     ),
                 ),
             )

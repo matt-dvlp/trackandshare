@@ -87,6 +87,7 @@ import dev.samuelq.gpx.core.model.UnitSystem
 import dev.samuelq.gpx.core.model.Waypoint
 import dev.samuelq.gpx.data.map.OfflineMap
 import dev.samuelq.gpx.data.record.RecordingState
+import dev.samuelq.gpx.data.settings.MapStyle
 import dev.samuelq.gpx.data.track.editableName
 import dev.samuelq.gpx.data.track.title
 import dev.samuelq.gpx.ui.format.LocalFormatters
@@ -949,12 +950,20 @@ fun MapScreen(
                     sheetHeight = sheetCover,
                     panelWidth = panelCover,
                     // Distinct from land so ground no file covers reads as empty.
-                    basemapStyle = BasemapStyle(
-                        background = MaterialTheme.colorScheme.surfaceContainerLow,
-                        land = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        label = MaterialTheme.colorScheme.onSurface,
-                        contourLabels = LocalFormatters.current.units == UnitSystem.METRIC,
-                    ),
+                    basemapStyle = MaterialTheme.colorScheme.surfaceContainerLow.let { background ->
+                        val natural = settings.mapStyle == MapStyle.NATURAL
+                        BasemapStyle(
+                            background = background,
+                            land = if (natural) {
+                                MapRenderTheme.naturalLand(MapRenderTheme.isDark(background))
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLowest
+                            },
+                            label = MaterialTheme.colorScheme.onSurface,
+                            contourLabels = LocalFormatters.current.units == UnitSystem.METRIC,
+                            natural = natural,
+                        )
+                    },
                     onScaleChange = { metersPerPixel.doubleValue = it },
                     followed = followed,
                     turnToHeading = settings.turnToHeading,

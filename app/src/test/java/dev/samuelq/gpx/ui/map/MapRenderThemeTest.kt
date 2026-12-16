@@ -141,6 +141,47 @@ class MapRenderThemeTest {
         kotlin.test.assertEquals(1.02f, MapRenderTheme.unscaled(14, 2f))
     }
 
+    private fun natural(dark: Boolean) = MapRenderTheme.xml(
+        land = MapRenderTheme.naturalLand(dark),
+        label = Color(if (dark) 0xFFE3E2E6 else 0xFF1B1B1F),
+        background = Color(if (dark) 0xFF111316 else 0xFFE8E4DE),
+        natural = true,
+    )
+
+    @Test
+    fun `the natural themes are themes VTM accepts`() {
+        assertNotNull(parse(natural(dark = false)))
+        assertNotNull(parse(natural(dark = true)))
+    }
+
+    /** The point of the style: forest, grass and rock are told apart, which the flat theme doesn't. */
+    @Test
+    fun `natural ground has a colour per kind`() {
+        listOf(false, true).forEach { dark ->
+            val xml = natural(dark)
+            val colours = listOf(
+                NaturalPalette.forest(dark),
+                NaturalPalette.grass(dark),
+                NaturalPalette.scrub(dark),
+                NaturalPalette.park(dark),
+                NaturalPalette.rock(dark),
+            )
+            assert(colours.toSet().size == colours.size) { "dark=$dark: kinds share a colour" }
+            colours.forEach { assertContains(xml, """fill="$it"""") }
+        }
+        // The flat theme paints all of it one green.
+        assertFalse(lightXml.contains(NaturalPalette.forest(false)))
+    }
+
+    /** Both styles keep the sea and contours, whatever the palette. */
+    @Test
+    fun `natural keeps the sea and the contours`() {
+        listOf(false, true).forEach { dark ->
+            assertContains(natural(dark), """k="natural" v="issea|sea"""")
+            assertContains(natural(dark), """k="contour_ext"""")
+        }
+    }
+
     @Test
     fun `outside the maps is the background colour`() {
         assertContains(darkXml, """map-background-outside="#111316"""")
