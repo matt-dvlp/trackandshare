@@ -173,6 +173,17 @@ class MapRenderThemeTest {
         assertFalse(lightXml.contains(NaturalPalette.forest(false)))
     }
 
+    /** Orange is only for the biggest roads; the middle ones are a quieter colour and thinner. */
+    @Test
+    fun `natural picks out only the biggest roads in colour`() {
+        listOf(false, true).forEach { dark ->
+            val xml = natural(dark)
+            assertContains(xml, "stroke=\"${NaturalPalette.majorRoad(dark)}\"")
+            assertContains(xml, "stroke=\"${NaturalPalette.middleRoad(dark)}\"")
+            assert(NaturalPalette.majorRoad(dark) != NaturalPalette.middleRoad(dark))
+        }
+    }
+
     /** Both styles keep the sea and contours, whatever the palette. */
     @Test
     fun `natural keeps the sea and the contours`() {

@@ -149,11 +149,26 @@ object MapRenderTheme {
             stroke = if (natural) NaturalPalette.minorRoad(dark) else land.shifted(0.30f, dark).css(),
             stops = MINOR_ROAD_STOPS,
         )
-        zoomedLine(
-            selector = """<rule e="way" k="highway" v="$MAJOR_ROADS">""",
-            stroke = if (natural) NaturalPalette.majorRoad(dark) else land.shifted(0.45f, dark).css(),
-            stops = listOf(9 to 0.5f, 13 to 2f, 18 to 10f),
-        )
+        if (natural) {
+            // Quiet tan for the middle roads and a thinner, muted orange only for the biggest, so
+            // the colour marks the main routes instead of flooding the map.
+            zoomedLine(
+                selector = """<rule e="way" k="highway" v="$MIDDLE_ROADS">""",
+                stroke = NaturalPalette.middleRoad(dark),
+                stops = listOf(9 to 0.4f, 13 to 1.3f, 18 to 6f),
+            )
+            zoomedLine(
+                selector = """<rule e="way" k="highway" v="$BIG_ROADS">""",
+                stroke = NaturalPalette.majorRoad(dark),
+                stops = listOf(9 to 0.4f, 13 to 1.5f, 18 to 7f),
+            )
+        } else {
+            zoomedLine(
+                selector = """<rule e="way" k="highway" v="$MAJOR_ROADS">""",
+                stroke = land.shifted(0.45f, dark).css(),
+                stops = listOf(9 to 0.5f, 13 to 2f, 18 to 10f),
+            )
+        }
 
         // Tighter dash than a path's so the two don't read alike. No subway: it's underground.
         zoomedLine(
@@ -321,17 +336,18 @@ object MapRenderTheme {
  */
 internal object NaturalPalette {
     fun water(dark: Boolean) = if (dark) "#1f4d66" else "#9fd0e6"
-    fun forest(dark: Boolean) = if (dark) "#1b4526" else "#a8d198"
-    fun scrub(dark: Boolean) = if (dark) "#3d5733" else "#c6d6a2"
-    fun grass(dark: Boolean) = if (dark) "#3b6a37" else "#cdebb0"
-    fun park(dark: Boolean) = if (dark) "#2f7a46" else "#b9e3b0"
-    fun farmland(dark: Boolean) = if (dark) "#47573a" else "#eeedcf"
-    fun reserve(dark: Boolean) = if (dark) "#2f3b2c" else "#e0ecd3"
-    fun rock(dark: Boolean) = if (dark) "#5d574d" else "#e2d8cb"
+    fun forest(dark: Boolean) = if (dark) "#33602f" else "#a8d198"
+    fun scrub(dark: Boolean) = if (dark) "#5a6a3c" else "#c6d6a2"
+    fun grass(dark: Boolean) = if (dark) "#4f7a3a" else "#cdebb0"
+    fun park(dark: Boolean) = if (dark) "#3f7a3a" else "#b9e3b0"
+    fun farmland(dark: Boolean) = if (dark) "#5f6044" else "#eeedcf"
+    fun reserve(dark: Boolean) = if (dark) "#3a4534" else "#e0ecd3"
+    fun rock(dark: Boolean) = if (dark) "#615c54" else "#e2d8cb"
     fun sand(dark: Boolean) = if (dark) "#5c5440" else "#f3e6bd"
     fun ice(dark: Boolean) = if (dark) "#58727e" else "#e3f1f7"
     fun minorRoad(dark: Boolean) = if (dark) "#9a9c95" else "#8f8d86"
-    fun majorRoad(dark: Boolean) = if (dark) "#d9a14f" else "#e59a3c"
+    fun middleRoad(dark: Boolean) = if (dark) "#8c8a7c" else "#b9ad92"
+    fun majorRoad(dark: Boolean) = if (dark) "#b8895a" else "#d4a373"
     fun path(dark: Boolean) = if (dark) "#d09a74" else "#9a5532"
 }
 
@@ -354,6 +370,12 @@ private fun Color.lighten(amount: Float): Color = Color(
     blue = (blue + (1f - blue) * amount).coerceIn(0f, 1f),
     alpha = alpha,
 )
+
+/** The biggest roads, which the natural style picks out in colour. */
+private const val BIG_ROADS = "motorway|trunk|primary|motorway_link|trunk_link|primary_link"
+
+/** The rest of [MAJOR_ROADS]. */
+private const val MIDDLE_ROADS = "secondary|tertiary|secondary_link|tertiary_link"
 
 private const val MAJOR_ROADS =
     "motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link"
