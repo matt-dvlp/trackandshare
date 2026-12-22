@@ -40,7 +40,7 @@ class LocationSource(
      * @throws SecurityException if the location permission is not held.
      */
     fun fixes(onAvailable: (Boolean) -> Unit): Flow<TrackPoint> = locations(INTERVAL_MILLIS, onAvailable)
-        .map { it.toTrackPoint(elevation = elevationOf(it)) }
+        .map { CpuTimers.time("gps.convert") { it.toTrackPoint(elevation = elevationOf(it)) } }
         // The conversion may read the geoid model from disk.
         .flowOn(io)
 
@@ -55,7 +55,7 @@ class LocationSource(
 
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                trySend(location)
+                CpuTimers.time("gps.callback") { trySend(location) }
             }
 
             override fun onProviderDisabled(provider: String) = onAvailable(false)

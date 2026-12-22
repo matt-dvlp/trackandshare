@@ -39,7 +39,8 @@ class CpuProbeTest {
         var main = 400L
         var worker = 0L
         val other = 50L
-        val file = File.createTempFile("cpu", ".txt").apply { deleteOnExit() }
+        val file = File.createTempFile("cpu", ".txt").apply { delete() }
+        file.deleteOnExit()
         val probe = CpuProbe(
             file = file,
             ticksPerSecond = 100,
@@ -56,6 +57,8 @@ class CpuProbeTest {
             elapsed = { clock },
         )
         probe.start("RECORDING")
+        CpuTimers.add("recorder.onFix", 1_000_000_000L)
+        CpuTimers.add("recorder.onFix", 1_000_000_000L)
 
         clock = 300_000
         main += 1_000
@@ -76,8 +79,20 @@ class CpuProbeTest {
         assertContains(report, "AUTO_PAUSED: 0% over 5 m 0 s")
         assertContains(report, "30.0 s  DefaultDispatcher-worker x1")
         assertContains(report, "11.0 s  main x1")
+        assertContains(report, "recorder.onFix: 2 calls, 2.00 s, 1000.000 ms each")
         assertContains(report, "min 0-10: 7%")
         assertTrue(!report.contains("min 10-20"))
+    }
+
+    @Test
+    fun `a new recording keeps the last report beside it`() {
+        val file = File.createTempFile("cpu", ".txt").apply { writeText("old report") }
+        val previous = CpuProbe.previousFile(file).apply { deleteOnExit() }
+        file.deleteOnExit()
+        val probe = CpuProbe(file, 100, { stat(1, "app", 0, 0) }, { emptyMap() }, pid = 1, elapsed = { 0L })
+        probe.start("RECORDING")
+        assertEquals("old report", previous.readText())
+        assertContains(file.readText(), "recording still running")
     }
 
     @Test

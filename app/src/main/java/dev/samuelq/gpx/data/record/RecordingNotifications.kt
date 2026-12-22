@@ -70,7 +70,9 @@ internal class RecordingNotifications(private val service: Service) {
     }
 
     /** When what it says changes; a new distance at most every [MIN_INTERVAL_MILLIS], as it can each fix. */
-    fun update(content: NotificationContent) {
+    fun update(content: NotificationContent) = CpuTimers.time("notification.update") { updateNow(content) }
+
+    private fun updateNow(content: NotificationContent) {
         val now = SystemClock.elapsedRealtime()
         val last = shown
         val next = shownOf(content)

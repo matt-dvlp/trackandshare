@@ -36,6 +36,9 @@ internal class CpuProbe(
 
     /** Zero point: later figures are what the recording itself used. */
     fun start(phase: String) {
+        // A continued or resumed leg starts a new report; the last one stays beside it.
+        if (file.exists()) file.renameTo(previousFile(file))
+        CpuTimers.reset()
         samples.clear()
         baseline.clear()
         seen.clear()
@@ -50,6 +53,7 @@ internal class CpuProbe(
         }
         running = true
         samples += Sample(0L, 0L, phase)
+        file.writeText(report(0, finished = false))
     }
 
     /** Reads the counters and rewrites the report, so a killed process still leaves one. */
@@ -101,6 +105,18 @@ internal class CpuProbe(
         }
         out.appendLine()
 
+        val steps = CpuTimers.rows()
+        if (steps.isNotEmpty()) {
+            out.appendLine("Work inside named steps (thread CPU time; calls, total, average):")
+            steps.forEach { row ->
+                out.appendLine(
+                    "  ${row.label}: ${row.calls} calls, ${"%.2f".format(Locale.ROOT, row.nanos / 1e9)} s, " +
+                        "${"%.3f".format(Locale.ROOT, row.nanos / 1e6 / row.calls.coerceAtLeast(1))} ms each",
+                )
+            }
+            out.appendLine()
+        }
+
         out.appendLine("By thread (CPU seconds; the busiest first):")
         val named = seen.values.groupBy { group(it.name) }
             .mapValues { (_, list) -> list.sumOf { it.ticks } / ticksPerSecond.toDouble() to list.size }
@@ -125,6 +141,7 @@ internal class CpuProbe(
     private fun phases(): Map<String, Span> {
         val spans = LinkedHashMap<String, Span>()
         samples.zipWithNext().forEach { (a, b) ->
+            if (b.atMillis <= a.atMillis) return@forEach
             val span = spans.getOrPut(a.phase) { Span() }
             span.cpu += (b.ticks - a.ticks) / ticksPerSecond.toDouble()
             span.wall += (b.atMillis - a.atMillis) / 1000.0
@@ -135,6 +152,7 @@ internal class CpuProbe(
     private fun buckets(): Map<Int, Span> {
         val spans = sortedMapOf<Int, Span>()
         samples.zipWithNext().forEach { (a, b) ->
+            if (b.atMillis <= a.atMillis) return@forEach
             val span = spans.getOrPut((a.atMillis / BUCKET_MILLIS).toInt()) { Span() }
             span.cpu += (b.ticks - a.ticks) / ticksPerSecond.toDouble()
             span.wall += (b.atMillis - a.atMillis) / 1000.0
@@ -151,6 +169,9 @@ internal class CpuProbe(
         const val INTERVAL_MILLIS = 30_000L
 
         fun reportFile(context: Context) = File(context.filesDir, "cpu-report.txt")
+
+        /** What [reportFile] was before the recording that replaced it. */
+        fun previousFile(file: File) = File(file.path + ".prev")
 
         /** For the running service. */
         fun create(context: Context, elapsed: () -> Long): CpuProbe {

@@ -217,7 +217,7 @@ class RecordingService : Service() {
     private fun collectFixes(source: LocationSource) {
         collection = source
             .fixes(onAvailable = ::onLocationAvailable)
-            .onEach(::onFix)
+            .onEach { CpuTimers.time("recorder.onFix") { onFix(it) } }
             .launchIn(scope)
     }
 
@@ -335,7 +335,7 @@ class RecordingService : Service() {
             var ticks = 0
             while (true) {
                 delay(TICK_INTERVAL_MILLIS)
-                publish()
+                CpuTimers.time("ticker.publish") { publish() }
                 // Tries again what a failed partial send left, once its pause is over.
                 if (++ticks % PARTIAL_RETRY_TICKS == 0) container.partialSender.retry()
             }

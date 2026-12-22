@@ -15,6 +15,7 @@ import dev.samuelq.gpx.data.db.TrackEntity
 import dev.samuelq.gpx.data.map.MapImportResult
 import dev.samuelq.gpx.data.map.MapStore
 import dev.samuelq.gpx.data.map.OfflineMap
+import dev.samuelq.gpx.data.record.CpuTimers
 import dev.samuelq.gpx.data.record.RecordingController
 import dev.samuelq.gpx.data.settings.Settings
 import dev.samuelq.gpx.data.settings.SettingsRepository
@@ -139,7 +140,8 @@ class MapViewModel(
             when {
                 trace.size < 2 -> null
                 shown || last == null ->
-                    TrackAnalyzer.analyze(trace).takeIf { it.stats.distanceMeters > 0.0 }
+                    CpuTimers.time("live.analyze") { TrackAnalyzer.analyze(trace) }
+                        .takeIf { it.stats.distanceMeters > 0.0 }
                 else -> last
             }
         }

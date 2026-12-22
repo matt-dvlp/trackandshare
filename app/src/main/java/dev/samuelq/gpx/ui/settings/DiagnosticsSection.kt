@@ -35,7 +35,12 @@ internal fun DiagnosticsSection() {
         title = stringResource(R.string.settings_cpu_report),
         explanation = stringResource(R.string.settings_cpu_report_explanation),
         onClick = {
-            report = CpuProbe.reportFile(context).takeIf { it.exists() }?.readText().orEmpty()
+            val file = CpuProbe.reportFile(context)
+            val previous = CpuProbe.previousFile(file).takeIf { it.exists() }?.readText()
+            report = listOfNotNull(
+                file.takeIf { it.exists() }?.readText(),
+                previous?.let { "----- the recording before -----\n$it" },
+            ).joinToString("\n")
         },
     )
 

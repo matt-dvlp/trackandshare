@@ -8,6 +8,7 @@ import android.os.BatteryManager
 import android.os.IBinder
 import android.util.Log
 import dev.samuelq.gpx.GpxApplication
+import dev.samuelq.gpx.data.record.CpuTimers
 import dev.samuelq.gpx.data.record.RecordingState
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -118,7 +119,7 @@ class SharingService : Service() {
                         fail()
                     }
                     .collect { location ->
-                        controller.onFix(location)
+                        CpuTimers.time("share.onFix") { controller.onFix(location) }
                         sender.offer(liveFix(location))
                         wake.trySend(Unit)
                     }
