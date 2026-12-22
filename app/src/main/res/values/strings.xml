@@ -276,6 +276,12 @@
     <string name="settings_maps_show">Show on map</string>
     <!-- A direct link to where the files are published, so an action, not a heading. -->
     <string name="settings_maps_where">Get maps</string>
+    <string name="settings_section_diagnostics">Diagnostics</string>
+    <string name="settings_cpu_report">CPU use of the last recording</string>
+    <string name="settings_cpu_report_explanation">Where the app\'s processor time went. Stays on the phone.</string>
+    <string name="settings_cpu_report_none">No recording has been measured yet.</string>
+    <string name="settings_cpu_report_copy">Copy</string>
+    <string name="settings_cpu_report_close">Close</string>
     <string name="settings_section_about">About</string>
     <string name="settings_section_display">Display</string>
     <string name="settings_section_recording">Recording</string>

@@ -27,7 +27,8 @@ internal class RecordingSession(private val clock: () -> Long) {
         private set
     var distanceMeters = 0.0
         private set
-    private var pointCount = 0
+    var pointCount = 0
+        private set
 
     /** Kept through a pause, so a waypoint can still be dropped where the recording stopped. */
     private var lastPoint: TrackPoint? = null

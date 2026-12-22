@@ -64,6 +64,9 @@ class RecordingService : Service() {
     /** Keeps the duration moving between fixes. */
     private var ticker: Job? = null
 
+    private var cpuProbe: CpuProbe? = null
+    private var cpuSampler: Job? = null
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -207,6 +210,7 @@ class RecordingService : Service() {
 
         publish()
         startTicker()
+        startCpuProbe()
         collectFixes(source)
     }
 
@@ -235,6 +239,7 @@ class RecordingService : Service() {
     }
 
     private fun finish() {
+        finishCpuProbe()
         session = null
         continuingRow = null
         container.partialSender.clear()
@@ -336,6 +341,30 @@ class RecordingService : Service() {
             }
         }
     }
+
+    /** Reads this process's CPU use now and then, for the report in Settings. */
+    private fun startCpuProbe() {
+        val probe = CpuProbe.create(this, SystemClock::elapsedRealtime).also { cpuProbe = it }
+        probe.start(probePhase())
+        cpuSampler?.cancel()
+        cpuSampler = scope.launch {
+            while (true) {
+                delay(CpuProbe.INTERVAL_MILLIS)
+                probe.sample(probePhase(), probePoints())
+            }
+        }
+    }
+
+    private fun finishCpuProbe() {
+        cpuSampler?.cancel()
+        cpuSampler = null
+        cpuProbe?.finish(probePhase(), probePoints())
+        cpuProbe = null
+    }
+
+    private fun probePhase() = session?.state()?.status?.name ?: "STARTING"
+
+    private fun probePoints() = session?.pointCount ?: 0
 
     /** Stops sampling to save battery and writes a real `<trkseg>` boundary. */
     private suspend fun pause() {
