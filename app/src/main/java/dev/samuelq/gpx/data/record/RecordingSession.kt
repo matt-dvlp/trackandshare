@@ -78,13 +78,13 @@ internal class RecordingSession(private val clock: () -> Long) {
 
     /** Slowed to a stop: nothing is logged and the clock stands still, but fixes still come to notice moving again. */
     var autoPaused = false
+        private set
 
     /** When the current auto-pause began, on [clock]; only meaningful while [autoPaused]. */
     private var autoPausedAt = 0L
 
     /** How long the current auto-pause has lasted, or null if not auto-paused. */
     fun autoPausedForMillis(): Long? = if (autoPaused) clock() - autoPausedAt else null
-        private set
 
     /** Fix time in seconds since speed first fell below the limit. */
     private var belowSince: Double? = null
