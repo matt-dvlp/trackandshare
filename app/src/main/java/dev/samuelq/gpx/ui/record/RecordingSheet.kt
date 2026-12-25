@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.samuelq.gpx.R
 import dev.samuelq.gpx.core.analysis.TrackProfile
+import dev.samuelq.gpx.data.record.FollowStatus
 import dev.samuelq.gpx.data.record.RecordingState
 import dev.samuelq.gpx.data.record.RecordingStatus
 import dev.samuelq.gpx.data.share.PartialStatus
@@ -62,6 +64,10 @@ import dev.samuelq.gpx.ui.track.ProfileSheet
 import dev.samuelq.gpx.ui.track.Stat
 import dev.samuelq.gpx.ui.track.StatRow
 import dev.samuelq.gpx.ui.track.distanceAndElapsed
+
+/** The track the recording is kept to, and how it's going; [onStop] stops following. */
+@Immutable
+class FollowLine(val name: String, val status: FollowStatus, val onStop: () -> Unit)
 
 /** The live recording in the sheet: status, numbers and controls in the peek, charts below. */
 @Composable
@@ -86,6 +92,8 @@ fun RecordingSheet(
     onMarkWaypoint: () -> Unit,
     /** [name] may be blank. */
     onAddWaypoint: (name: String) -> Unit,
+    /** Null when no track is followed. */
+    follow: FollowLine? = null,
 ) {
     ProfileSheet(
         profile = profile,
@@ -100,7 +108,7 @@ fun RecordingSheet(
         onPeekHeightChange = onPeekHeightChange,
         pointCount = state.pointCount,
     ) {
-        RecordingHeader(state, partial, color, onPause, onResume, onStop, onMarkWaypoint, onAddWaypoint)
+        RecordingHeader(state, partial, color, onPause, onResume, onStop, onMarkWaypoint, onAddWaypoint, follow)
     }
 }
 
@@ -115,6 +123,7 @@ private fun RecordingHeader(
     onStop: () -> Unit,
     onMarkWaypoint: () -> Unit,
     onAddWaypoint: (name: String) -> Unit,
+    follow: FollowLine?,
 ) {
     val formatters = LocalFormatters.current
     var addingWaypoint by remember { mutableStateOf(false) }
@@ -169,6 +178,7 @@ private fun RecordingHeader(
         }
 
         partial?.let { PartialLine(it) }
+        follow?.let { FollowedLine(it) }
 
         val speedLabel = stringResource(R.string.chart_speed)
         StatRow(
@@ -226,6 +236,28 @@ private fun RecordingHeader(
 }
 
 /** Whether the partial workout is reaching the server, in the same words as live sharing's status. */
+/** Which track is followed and whether the recording is on it; red, and spoken as it changes, when it isn't. */
+@Composable
+private fun FollowedLine(follow: FollowLine) {
+    val formatters = LocalFormatters.current
+    val off = follow.status as? FollowStatus.Off
+    val text = when (val status = follow.status) {
+        FollowStatus.Waiting -> stringResource(R.string.follow_line, follow.name)
+        FollowStatus.OnTrack -> stringResource(R.string.follow_line_on_track, follow.name)
+        is FollowStatus.Off ->
+            stringResource(R.string.follow_line_off_track, follow.name, formatters.distance(status.meters.toDouble()))
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = text,
+            modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (off != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        TextButton(onClick = follow.onStop) { Text(stringResource(R.string.follow_stop_short)) }
+    }
+}
+
 @Composable
 private fun PartialLine(status: PartialStatus) {
     val context = LocalContext.current

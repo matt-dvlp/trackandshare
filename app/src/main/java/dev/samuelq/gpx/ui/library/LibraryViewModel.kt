@@ -13,6 +13,8 @@ import androidx.navigation.toRoute
 import dev.samuelq.gpx.R
 import dev.samuelq.gpx.core.model.GeoBounds
 import dev.samuelq.gpx.data.db.TrackEntity
+import dev.samuelq.gpx.data.record.FollowedTrack
+import dev.samuelq.gpx.data.record.TrackFollower
 import dev.samuelq.gpx.data.settings.SettingsRepository
 import dev.samuelq.gpx.data.settings.TrackOrder
 import dev.samuelq.gpx.data.settings.TrackSort
@@ -44,6 +46,9 @@ import kotlinx.coroutines.launch
 sealed interface LibraryEvent {
     /** One track picked and imported, to open on the map and say so there. */
     data class Imported(val id: Long) : LibraryEvent
+
+    /** [name] is now followed; its checks start with a recording, so say so unless [recording]. */
+    data class Following(val name: String, val recording: Boolean) : LibraryEvent
 
     /** Words alone, with nothing to act on. */
     data class Say(@param:StringRes val text: Int) : LibraryEvent
@@ -77,7 +82,33 @@ class LibraryViewModel(
     private val repository: TrackRepository,
     private val settings: SettingsRepository,
     private val savedState: SavedStateHandle,
+    private val follower: TrackFollower? = null,
 ) : ViewModel() {
+
+    /** The row of the track a recording is kept to, if any. */
+    val followedId: StateFlow<Long?> = (follower?.followed ?: MutableStateFlow<FollowedTrack?>(null))
+        .map { it?.id }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun follow(track: TrackEntity) {
+        val follower = follower ?: return
+        viewModelScope.launch {
+            val ok = follower.follow(track.id, track.title)
+            _events.send(
+                if (ok) {
+                    LibraryEvent.Following(track.title, follower.isRecording)
+                } else {
+                    LibraryEvent.Say(R.string.follow_failed)
+                },
+            )
+        }
+    }
+
+    fun stopFollowing() {
+        follower?.stop()
+    }
+
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
@@ -277,6 +308,7 @@ class LibraryViewModel(
                     appContainer.trackRepository,
                     appContainer.settingsRepository,
                     createSavedStateHandle(),
+                    appContainer.trackFollower,
                 )
             }
         }

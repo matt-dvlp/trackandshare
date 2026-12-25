@@ -38,6 +38,9 @@ fun TrackMenu(
     onShow: (() -> Unit)? = null,
     /** On the map only, for a track the app recorded, while nothing is being recorded. */
     onContinue: (() -> Unit)? = null,
+    /** Keeps a recording to this track; the one or the other, by whether it is the followed track. */
+    onFollow: (() -> Unit)? = null,
+    onStopFollowing: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
 
@@ -69,8 +72,14 @@ fun TrackMenu(
                 // The map's own first, apart from what the list's menu has too.
                 onShow?.let { Item(R.string.track_keep_shown, it) } ?: onHide?.let { Item(R.string.track_hide, it) }
                 onContinue?.let { Item(R.string.track_continue, it) }
+                onFollow?.let { Item(R.string.track_follow, it) }
+                onStopFollowing?.let { Item(R.string.track_stop_following, it) }
                 onTrim?.let { Item(R.string.track_trim, it) }
-                if (onShow != null || onHide != null || onTrim != null || onContinue != null) HorizontalDivider()
+                if (onShow != null || onHide != null || onTrim != null || onContinue != null ||
+                    onFollow != null || onStopFollowing != null
+                ) {
+                    HorizontalDivider()
+                }
                 Item(R.string.action_rename, onRename)
                 Item(R.string.action_categorize, onCategorize)
                 Item(R.string.library_share, onShare)

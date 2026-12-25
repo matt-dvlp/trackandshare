@@ -115,6 +115,10 @@ class TrackActions(
     val onTrim: () -> Unit,
     /** Null unless the app recorded the track and nothing is being recorded; adds another leg to it. */
     val onContinue: (() -> Unit)? = null,
+    /** Keeps a recording to this track; null while it already is. */
+    val onFollow: (() -> Unit)? = null,
+    /** Null unless this is the followed track. */
+    val onStopFollowing: (() -> Unit)? = null,
 )
 
 /** A trim being set up on the sheet: [range] is the points kept, inclusive. */
@@ -826,6 +830,8 @@ private fun SheetTitle(
                 onTrim = it.onTrim,
                 onShow = it.onShow,
                 onContinue = it.onContinue,
+                onFollow = it.onFollow,
+                onStopFollowing = it.onStopFollowing,
             )
         }
         onClose?.let {

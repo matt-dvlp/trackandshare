@@ -56,6 +56,20 @@ sealed interface RecordingState {
     }
 }
 
+/** A saved track a recording is being checked against; its [points] are loaded once. */
+class FollowedTrack(val id: Long, val name: String, val points: TrackPoints)
+
+/** Where a recording stands against the [FollowedTrack]. */
+sealed interface FollowStatus {
+    /** Nothing checked yet: not recording, or no fix. */
+    data object Waiting : FollowStatus
+
+    data object OnTrack : FollowStatus
+
+    /** [meters] away, in tens, which is all the GPS can say. */
+    data class Off(val meters: Int) : FollowStatus
+}
+
 /** Waiting covers a weak signal, which the sheet details from the accuracy. */
 enum class RecordingStatus { WAITING, RECORDING, LOCATION_OFF, PAUSED, AUTO_PAUSED }
 
@@ -91,6 +105,27 @@ class RecordingController(context: Context, private val locationSource: Location
     /** Stop was tapped, in the app or the notification; the save dialog is up until answered. */
     private val _stopRequested = MutableStateFlow(false)
     val stopRequested: StateFlow<Boolean> = _stopRequested.asStateFlow()
+
+    /** The track the recording is kept to, or null; chosen at any time, checked while recording. */
+    private val _followed = MutableStateFlow<FollowedTrack?>(null)
+    val followed: StateFlow<FollowedTrack?> = _followed.asStateFlow()
+
+    private val _followStatus = MutableStateFlow<FollowStatus>(FollowStatus.Waiting)
+    val followStatus: StateFlow<FollowStatus> = _followStatus.asStateFlow()
+
+    fun follow(track: FollowedTrack) {
+        _followStatus.value = FollowStatus.Waiting
+        _followed.value = track
+    }
+
+    fun stopFollowing() {
+        _followed.value = null
+        _followStatus.value = FollowStatus.Waiting
+    }
+
+    internal fun updateFollowStatus(status: FollowStatus) {
+        _followStatus.value = status
+    }
 
     internal fun update(state: RecordingState) {
         _state.value = state

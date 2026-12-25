@@ -91,6 +91,8 @@ class SettingsViewModel(
 
     fun setAutoPauseLevel(level: Int) = repository.setAutoPauseLevel(level)
 
+    fun setOffTrackMeters(meters: Int) = repository.setOffTrackMeters(meters)
+
     fun setRouteColor(dark: Boolean, slot: RouteColor, argb: Int?) = repository.setRouteColor(dark, slot, argb)
 
     fun importMaps(uris: List<Uri>) {

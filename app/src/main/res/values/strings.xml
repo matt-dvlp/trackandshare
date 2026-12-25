@@ -348,6 +348,20 @@
     <string name="track_manage">Manage this track</string>
     <string name="track_continue">Continue recording</string>
     <string name="track_trim">Trim</string>
+    <string name="track_follow">Follow this track</string>
+    <string name="track_stop_following">Stop following</string>
+    <string name="follow_started">Following %1$s. You\'ll be warned if you leave it.</string>
+    <string name="follow_started_idle">Following %1$s. The warnings start when you record.</string>
+    <string name="follow_failed">Couldn\'t read that track to follow it</string>
+    <string name="follow_line">Following %1$s</string>
+    <string name="follow_line_on_track">Following %1$s  ·  on track</string>
+    <string name="follow_line_off_track">Following %1$s  ·  %2$s off track</string>
+    <string name="follow_stop_short">Stop</string>
+    <string name="off_track_channel">Off-track warnings</string>
+    <string name="off_track_title">Off track</string>
+    <string name="off_track_text">%1$s from %2$s</string>
+    <string name="settings_off_track">Off-track distance</string>
+    <string name="settings_off_track_explanation">When you follow a track and record, the phone buzzes and shows a notification once you\'ve been this far from it for about 15 seconds. The notification\'s distance is refreshed once a minute, and it buzzes again briefly when you\'re back on the track.</string>
     <string name="track_trimmed">Trimmed “%1$s”.</string>
     <string name="waypoint_deleted">Deleted a waypoint from “%1$s”.</string>
 

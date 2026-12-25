@@ -9,6 +9,7 @@ import dev.samuelq.gpx.data.map.MapStore
 import dev.samuelq.gpx.data.record.LocationSource
 import dev.samuelq.gpx.data.record.RecordingController
 import dev.samuelq.gpx.data.record.RecordingRecovery
+import dev.samuelq.gpx.data.record.TrackFollower
 import dev.samuelq.gpx.data.settings.SettingsRepository
 import dev.samuelq.gpx.data.share.HttpPositionTransport
 import dev.samuelq.gpx.data.share.PartialSender
@@ -42,7 +43,10 @@ class AppContainer(context: Context) {
     val trackRepository: TrackRepository by lazy {
         TrackRepository(appContext, database.trackDao(), settingsRepository, applicationScope).also { repository ->
             repository.onRecordingSaved = { id, serverId -> workoutUploader.enqueue(id, serverId) }
-            repository.onDeleted = { ids -> workoutUploader.forget(ids) }
+            repository.onDeleted = { ids ->
+                workoutUploader.forget(ids)
+                trackFollower.onDeleted(ids)
+            }
         }
     }
 
@@ -66,6 +70,9 @@ class AppContainer(context: Context) {
 
     /** Held here so state outlives any screen during a recording. */
     val recordingController = RecordingController(appContext, locationSource)
+
+    /** Picks the track a recording is kept to; the recording service does the checking. */
+    val trackFollower by lazy { TrackFollower(trackRepository, recordingController) }
 
     val recordingRecovery by lazy { RecordingRecovery(appContext, trackRepository, applicationScope) }
 

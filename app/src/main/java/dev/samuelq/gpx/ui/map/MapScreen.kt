@@ -93,6 +93,7 @@ import dev.samuelq.gpx.data.track.title
 import dev.samuelq.gpx.ui.format.LocalFormatters
 import dev.samuelq.gpx.ui.makeWay
 import dev.samuelq.gpx.ui.record.ActivityChip
+import dev.samuelq.gpx.ui.record.FollowLine
 import dev.samuelq.gpx.ui.record.RecordingOutcomes
 import dev.samuelq.gpx.ui.record.RecordingSheet
 import dev.samuelq.gpx.ui.record.RecordingViewModel
@@ -162,6 +163,8 @@ fun MapScreen(
     // Not read here but where it's shown: it changes every second, and this screen is large.
     val recording = recorder.state.collectAsStateWithLifecycle()
     val partialStatus by recorder.partialStatus.collectAsStateWithLifecycle()
+    val followed by viewModel.followed.collectAsStateWithLifecycle()
+    val followStatus by viewModel.followStatus.collectAsStateWithLifecycle()
     val isRecording by remember { derivedStateOf { recording.value is RecordingState.Active } }
     val basemaps by viewModel.basemaps.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -390,6 +393,16 @@ fun MapScreen(
         viewModel.messages.collect { message ->
             when (message) {
                 is MapMessage.Say -> say(resources.getString(message.text))
+                is MapMessage.Following -> say(
+                    resources.getString(
+                        if (recorder.state.value is RecordingState.Active) {
+                            R.string.follow_started
+                        } else {
+                            R.string.follow_started_idle
+                        },
+                        message.name,
+                    ),
+                )
                 is MapMessage.Hidden -> offerUndo(
                     resources.getString(R.string.track_hidden, message.name),
                     onUndo = { viewModel.show(message.id) },
@@ -727,6 +740,7 @@ fun MapScreen(
             entity.recordingId,
             isRecording,
             screen,
+            followed?.id == entity.id,
         ) {
             TrackActions(
                 onRename = { screen.renamingId = entity.id },
@@ -757,6 +771,8 @@ fun MapScreen(
                 } else {
                     null
                 },
+                onFollow = if (followed?.id == entity.id) null else ({ viewModel.follow(entity.id) }),
+                onStopFollowing = if (followed?.id == entity.id) viewModel::stopFollowing else null,
             )
         }
     }
@@ -831,6 +847,7 @@ fun MapScreen(
                         onStop = recorder::requestStop,
                         onMarkWaypoint = recorder::markWaypoint,
                         onAddWaypoint = recorder::addWaypoint,
+                        follow = followed?.let { FollowLine(it.name, followStatus, viewModel::stopFollowing) },
                     )
                 }
             }

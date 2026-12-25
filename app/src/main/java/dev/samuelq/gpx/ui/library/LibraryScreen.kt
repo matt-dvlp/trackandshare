@@ -132,6 +132,7 @@ fun LibraryScreen(
     val loaded by viewModel.listing.collectAsStateWithLifecycle()
     val sizes by viewModel.sizes.collectAsStateWithLifecycle()
     val categoryStyles by viewModel.categoryStyles.collectAsStateWithLifecycle()
+    val followedId by viewModel.followedId.collectAsStateWithLifecycle()
     val palette = routePalette()
     val tracks = loaded?.tracks.orEmpty()
     val sections = remember(tracks) { tracks.sections() }
@@ -227,6 +228,12 @@ fun LibraryScreen(
             when (event) {
                 is LibraryEvent.Imported -> onImportedTrack(event.id)
                 is LibraryEvent.Say -> say(resources.getString(event.text))
+                is LibraryEvent.Following -> say(
+                    resources.getString(
+                        if (event.recording) R.string.follow_started else R.string.follow_started_idle,
+                        event.name,
+                    ),
+                )
                 is LibraryEvent.ImportedAll -> say(
                     allOrSome(
                         event.imported,
@@ -408,6 +415,9 @@ fun LibraryScreen(
                                     onRename = { renaming = track },
                                     onCategorize = { categorizing = setOf(track.id) },
                                     onDelete = { delete(setOf(track.id)) },
+                                    followed = track.id == followedId,
+                                    onFollow = { viewModel.follow(track) },
+                                    onStopFollowing = viewModel::stopFollowing,
                                 )
                             }
                         }
@@ -632,6 +642,10 @@ private fun TrackRow(
     onRename: () -> Unit,
     onCategorize: () -> Unit,
     onDelete: () -> Unit,
+    /** Whether this is the track a recording is kept to. */
+    followed: Boolean,
+    onFollow: () -> Unit,
+    onStopFollowing: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val formatters = LocalFormatters.current
@@ -757,7 +771,16 @@ private fun TrackRow(
                     onCheckedChange = { onToggleVisible() },
                     modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = showOnMap },
                 )
-                TrackMenu(onRename, onCategorize, onShare, onHide = null, onDelete, trackTitle = title)
+                TrackMenu(
+                    onRename,
+                    onCategorize,
+                    onShare,
+                    onHide = null,
+                    onDelete,
+                    trackTitle = title,
+                    onFollow = if (followed) null else onFollow,
+                    onStopFollowing = if (followed) onStopFollowing else null,
+                )
             }
         }
         // Inset to the title: the same group, next item.

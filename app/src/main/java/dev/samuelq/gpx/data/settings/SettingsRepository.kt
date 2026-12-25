@@ -25,7 +25,18 @@ data class Settings(
     val autoPauseLevel: Int = 0,
     /** Colour and map visibility per category. */
     val categoryStyles: CategoryStyles = CategoryStyles(),
+    /** How far from a followed track, in metres, counts as off it; one of [OffTrackLimit.OPTIONS]. */
+    val offTrackMeters: Int = OffTrackLimit.DEFAULT,
 )
+
+/** The distances the off-track warning can be set to. */
+object OffTrackLimit {
+    const val DEFAULT = 50
+    val OPTIONS = listOf(30, 50, 100, 200)
+
+    /** The nearest option, so a stored value that was once offered still means something. */
+    fun coerce(meters: Int): Int = OPTIONS.minByOrNull { kotlin.math.abs(it - meters) } ?: DEFAULT
+}
 
 /** The speed a recording pauses itself below, which it needs to pick up again 1.5 times over. */
 object AutoPause {
@@ -136,6 +147,8 @@ class SettingsRepository(context: Context) {
 
     fun setTurnToHeading(turn: Boolean) = update { putBoolean(KEY_TURN_TO_HEADING, turn) }
 
+    fun setOffTrackMeters(meters: Int) = update { putInt(KEY_OFF_TRACK, OffTrackLimit.coerce(meters)) }
+
     fun setAutoPauseLevel(level: Int) = update { putInt(KEY_AUTO_PAUSE, level.coerceIn(0, AutoPause.LEVELS)) }
 
     /** Null restores the default. Keyed by the slot's name, which is never renamed. */
@@ -190,6 +203,7 @@ class SettingsRepository(context: Context) {
         turnToHeading = prefs.getBoolean(KEY_TURN_TO_HEADING, Settings().turnToHeading),
         autoPauseLevel = prefs.getInt(KEY_AUTO_PAUSE, 0).coerceIn(0, AutoPause.LEVELS),
         categoryStyles = readCategoryStyles(),
+        offTrackMeters = OffTrackLimit.coerce(prefs.getInt(KEY_OFF_TRACK, OffTrackLimit.DEFAULT)),
     )
 
     private fun readCategoryStyles(): CategoryStyles {
@@ -220,6 +234,7 @@ class SettingsRepository(context: Context) {
         const val KEY_MAP_STYLE = "map_style"
         const val KEY_TURN_TO_HEADING = "turn_to_heading"
         const val KEY_AUTO_PAUSE = "auto_pause_level"
+        const val KEY_OFF_TRACK = "off_track_meters"
         const val KEY_CATEGORY_COLOR = "category_color:"
         // Named for the first build's "always on map", whose stored switches it keeps.
         const val KEY_CATEGORY_ON_BY_DEFAULT = "category_always_on:"

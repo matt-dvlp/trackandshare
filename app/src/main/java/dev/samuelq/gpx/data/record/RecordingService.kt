@@ -8,7 +8,10 @@ import android.util.Log
 import androidx.annotation.StringRes
 import dev.samuelq.gpx.GpxApplication
 import dev.samuelq.gpx.R
+import dev.samuelq.gpx.core.analysis.OffTrackEvent
+import dev.samuelq.gpx.core.analysis.OffTrackMonitor
 import dev.samuelq.gpx.core.analysis.TrackAnalyzer
+import dev.samuelq.gpx.core.analysis.distanceToTrackMeters
 import dev.samuelq.gpx.core.model.TrackPoint
 import dev.samuelq.gpx.core.model.TrackPoints
 import dev.samuelq.gpx.data.settings.AutoPause
@@ -63,6 +66,13 @@ class RecordingService : Service() {
 
     /** Keeps the duration moving between fixes. */
     private var ticker: Job? = null
+
+    /** Judges each fix against the followed track; confined to [recorder] like the rest. */
+    private val offTrack = OffTrackMonitor(SystemClock::elapsedRealtime)
+    private val offTrackAlerts = OffTrackAlerts(this)
+
+    /** The followed track [offTrack] has been watching, so a different one starts it afresh. */
+    private var offTrackFor: Long? = null
 
     private var cpuProbe: CpuProbe? = null
     private var cpuSampler: Job? = null
@@ -240,6 +250,9 @@ class RecordingService : Service() {
 
     private fun finish() {
         finishCpuProbe()
+        endOffTrack()
+        // The next outing shouldn't follow this one's track without being asked to.
+        controller.stopFollowing()
         session = null
         continuingRow = null
         container.partialSender.clear()
@@ -262,8 +275,45 @@ class RecordingService : Service() {
         }
     }
 
+    /** Stops watching and clears any alert, for a pause, an end, or a track no longer followed. */
+    private fun endOffTrack() {
+        offTrackFor = null
+        offTrack.reset()
+        offTrackAlerts.cancel()
+        controller.updateFollowStatus(FollowStatus.Waiting)
+    }
+
+    /** From every raw fix, even ones the recording drops for being too close or auto-paused. */
+    private fun checkFollowed(fix: TrackPoint) {
+        val followed = controller.followed.value
+        if (followed == null || followed.points.size == 0) {
+            if (offTrackFor != null) endOffTrack()
+            return
+        }
+        if (offTrackFor != followed.id) {
+            endOffTrack()
+            offTrackFor = followed.id
+        }
+        val settings = container.settingsRepository.settings.value
+        val distance = distanceToTrackMeters(followed.points, fix.latitude, fix.longitude)
+        when (val event = offTrack.onFix(distance, fix.accuracyMeters, settings.offTrackMeters.toDouble())) {
+            is OffTrackEvent.WentOff -> offTrackAlerts.wentOff(followed.name, event.meters, settings.units)
+            is OffTrackEvent.StillOff -> offTrackAlerts.update(followed.name, event.meters, settings.units)
+            OffTrackEvent.Back -> offTrackAlerts.back()
+            null -> Unit
+        }
+        controller.updateFollowStatus(
+            if (offTrack.isOff) {
+                FollowStatus.Off(OffTrackAlerts.roundedTo10(distance).toInt())
+            } else {
+                FollowStatus.OnTrack
+            },
+        )
+    }
+
     private fun onFix(fix: TrackPoint) {
         val session = session ?: return
+        checkFollowed(fix)
         container.settingsRepository.settings.value.let {
             session.autoPauseMps = AutoPause.metersPerSecond(it.autoPauseLevel, it.units)
         }
@@ -371,6 +421,8 @@ class RecordingService : Service() {
         val session = session ?: return
         if (session.paused) return
         session.pause(Instant.now())?.let { wal?.append(it) }
+        // No fixes while paused, so nothing could say it was back.
+        endOffTrack()
 
         collection?.cancelAndJoin()
         collection = null

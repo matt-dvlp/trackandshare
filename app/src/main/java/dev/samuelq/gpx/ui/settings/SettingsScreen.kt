@@ -98,6 +98,7 @@ import dev.samuelq.gpx.data.map.OfflineMap
 import dev.samuelq.gpx.data.settings.AppTheme
 import dev.samuelq.gpx.data.settings.MapStyle
 import dev.samuelq.gpx.data.settings.AutoPause
+import dev.samuelq.gpx.data.settings.OffTrackLimit
 import dev.samuelq.gpx.data.settings.Settings
 import dev.samuelq.gpx.ui.BackButton
 import dev.samuelq.gpx.ui.BarInsets
@@ -367,6 +368,22 @@ fun SettingsScreen(
                                     else -> stringResource(R.string.settings_auto_pause_mph, speed)
                                 },
                             )
+                        }
+                    }
+                }
+            }
+            Setting(
+                title = stringResource(R.string.settings_off_track),
+                explanation = stringResource(R.string.settings_off_track_explanation),
+            ) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    OffTrackLimit.OPTIONS.forEachIndexed { index, meters ->
+                        SegmentedButton(
+                            selected = settings.offTrackMeters == meters,
+                            onClick = { viewModel.setOffTrackMeters(meters) },
+                            shape = SegmentedButtonDefaults.itemShape(index = index, count = OffTrackLimit.OPTIONS.size),
+                        ) {
+                            Text(formatters.meters(meters.toDouble()))
                         }
                     }
                 }

@@ -16,7 +16,10 @@ import dev.samuelq.gpx.data.map.MapImportResult
 import dev.samuelq.gpx.data.map.MapStore
 import dev.samuelq.gpx.data.map.OfflineMap
 import dev.samuelq.gpx.data.record.CpuTimers
+import dev.samuelq.gpx.data.record.FollowStatus
+import dev.samuelq.gpx.data.record.FollowedTrack
 import dev.samuelq.gpx.data.record.RecordingController
+import dev.samuelq.gpx.data.record.TrackFollower
 import dev.samuelq.gpx.data.settings.Settings
 import dev.samuelq.gpx.data.settings.SettingsRepository
 import dev.samuelq.gpx.data.track.LoadedTrack
@@ -47,7 +50,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
@@ -60,6 +65,9 @@ import kotlinx.coroutines.sync.withPermit
 internal sealed interface MapMessage {
     /** Words alone, with nothing to act on. */
     class Say(@param:StringRes val text: Int) : MapMessage
+
+    /** [name] is being followed; the screen words it by whether anything is recording. */
+    class Following(val name: String) : MapMessage
 
     /** Undone with [MapViewModel.show]. [name] is the track's, for the message. */
     class Hidden(val id: Long, val name: String) : MapMessage
@@ -105,7 +113,32 @@ class MapViewModel(
     /** For analysing the recording; a parameter so tests can substitute one. */
     analysis: CoroutineDispatcher = Dispatchers.Default,
     private val uploader: WorkoutUploader? = null,
+    private val follower: TrackFollower? = null,
 ) : ViewModel() {
+
+    /** The row of the track being followed, if any: drawn even when hidden, so it can be seen. */
+    val followedId: StateFlow<Long?> = controller.followed
+        .map { it?.id }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val followed: StateFlow<FollowedTrack?> = controller.followed
+
+    val followStatus: StateFlow<FollowStatus> = controller.followStatus
+
+    /** Follows [id], or says it can't; a channel message so a rotation can't repeat it. */
+    fun follow(id: Long) {
+        val follower = follower ?: return
+        val name = nameOf(id)
+        viewModelScope.launch {
+            val ok = follower.follow(id, name)
+            _messages.trySend(if (ok) MapMessage.Following(name) else MapMessage.Say(R.string.follow_failed))
+        }
+    }
+
+    fun stopFollowing() {
+        follower?.stop()
+    }
 
     /** Where each recording's upload stands, by track row id; empty when uploads are unavailable. */
     val uploads: StateFlow<Map<Long, UploadEntry>> =
@@ -175,8 +208,8 @@ class MapViewModel(
         viewModelScope.launch { repository.rewritten.collect { refresh(it) } }
         // `update` at every writer: a non-atomic read-modify-write lost renames during geometry loads.
         viewModelScope.launch {
-            combine(repository.tracks, settings.trackOrder) { all, order ->
-                all.filter(TrackEntity::visible).sortedFor(order).asReversed()
+            combine(repository.tracks, settings.trackOrder, followedId) { all, order, followed ->
+                all.filter { it.visible || it.id == followed }.sortedFor(order).asReversed()
             }.collect { entities ->
                 _state.update { it.copy(entities = entities, loading = true) }
                 loadMissing(entities)
@@ -410,6 +443,7 @@ class MapViewModel(
                     mapStore = appContainer.mapStore,
                     settings = appContainer.settingsRepository,
                     uploader = appContainer.workoutUploader,
+                    follower = appContainer.trackFollower,
                 )
             }
         }
