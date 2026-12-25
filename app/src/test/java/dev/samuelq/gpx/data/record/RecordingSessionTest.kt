@@ -423,6 +423,27 @@ class RecordingSessionTest {
     }
 
     @Test
+    fun `an auto-pause says how long it has lasted`() {
+        val session = session().apply { autoPauseMps = limit }
+        val end = go(session, 0, 30, 0.0, walking)
+        assertNull(session.autoPausedForMillis(), "walking")
+        go(session, 31, 70, end, 0.0)
+        assertTrue(session.autoPaused)
+        assertEquals((70 - paused.single()) * 1_000, session.autoPausedForMillis())
+
+        // Sparse fixes, as at the slower GPS rates: the walk off is still noticed, within a couple of fixes.
+        for (i in 1..3) {
+            val second = 70L + 15 * i
+            now = second * 1_000
+            session.onFix(fix(second, end + walking * 15 * i))
+            session.takeAutoPause()?.let { if (!it.paused) resumed.add(second) }
+        }
+        assertFalse(session.autoPaused)
+        assertEquals(1, resumed.size)
+        assertNull(session.autoPausedForMillis())
+    }
+
+    @Test
     fun `without the setting a stop is never paused`() {
         val session = session()
         val end = go(session, 0, 30, 0.0, walking)

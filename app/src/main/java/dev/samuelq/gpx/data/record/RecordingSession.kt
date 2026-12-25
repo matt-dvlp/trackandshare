@@ -78,6 +78,12 @@ internal class RecordingSession(private val clock: () -> Long) {
 
     /** Slowed to a stop: nothing is logged and the clock stands still, but fixes still come to notice moving again. */
     var autoPaused = false
+
+    /** When the current auto-pause began, on [clock]; only meaningful while [autoPaused]. */
+    private var autoPausedAt = 0L
+
+    /** How long the current auto-pause has lasted, or null if not auto-paused. */
+    fun autoPausedForMillis(): Long? = if (autoPaused) clock() - autoPausedAt else null
         private set
 
     /** Fix time in seconds since speed first fell below the limit. */
@@ -191,7 +197,9 @@ internal class RecordingSession(private val clock: () -> Long) {
         // The log ends where it stood still, as Pause does; the filter and its anchor stay, to see the next step.
         autoPauseEvent = AutoPauseEvent(closing = closeAt(at), paused = true)
         autoPaused = true
-        pausedAt = clock()
+        val now = clock()
+        pausedAt = now
+        autoPausedAt = now
         tracePoints.startSegment()
         distanceFrom = null
         currentSpeedMps = null

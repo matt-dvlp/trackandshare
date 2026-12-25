@@ -39,7 +39,8 @@ class LocationSource(
      *   the flow stays open throughout.
      * @throws SecurityException if the location permission is not held.
      */
-    fun fixes(onAvailable: (Boolean) -> Unit): Flow<TrackPoint> = locations(INTERVAL_MILLIS, onAvailable)
+    fun fixes(onAvailable: (Boolean) -> Unit, intervalMillis: Long = 1_000L): Flow<TrackPoint> =
+        locations(intervalMillis, onAvailable)
         .map { CpuTimers.time("gps.convert") { it.toTrackPoint(elevation = elevationOf(it)) } }
         // The conversion may read the geoid model from disk.
         .flowOn(io)
@@ -103,8 +104,6 @@ class LocationSource(
     }
 
     private companion object {
-        const val INTERVAL_MILLIS = 1000L
-
         fun Location.toTrackPoint(elevation: Double?) = TrackPoint(
             latitude = latitude,
             longitude = longitude,

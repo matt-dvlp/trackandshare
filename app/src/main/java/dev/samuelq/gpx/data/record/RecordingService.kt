@@ -224,9 +224,13 @@ class RecordingService : Service() {
         collectFixes(source)
     }
 
-    private fun collectFixes(source: LocationSource) {
+    /** What the running collection asked the GPS for, to see when the auto-pause has lasted long enough to change it. */
+    private var gpsIntervalMillis = GpsRate.MOVING_MILLIS
+
+    private fun collectFixes(source: LocationSource, intervalMillis: Long = GpsRate.MOVING_MILLIS) {
+        gpsIntervalMillis = intervalMillis
         collection = source
-            .fixes(onAvailable = ::onLocationAvailable)
+            .fixes(onAvailable = ::onLocationAvailable, intervalMillis = intervalMillis)
             .onEach { CpuTimers.time("recorder.onFix") { onFix(it) } }
             .launchIn(scope)
     }
@@ -387,10 +391,24 @@ class RecordingService : Service() {
             while (true) {
                 delay(TICK_INTERVAL_MILLIS)
                 CpuTimers.time("ticker.publish") { publish() }
+                adjustGpsRate()
                 // Tries again what a failed partial send left, once its pause is over.
                 if (++ticks % PARTIAL_RETRY_TICKS == 0) container.partialSender.retry()
             }
         }
+    }
+
+    /**
+     * Slows the GPS the longer an auto-pause lasts, and goes back to every second once moving again.
+     * Not while paused by hand: there is no collection then.
+     */
+    private fun adjustGpsRate() {
+        val session = session ?: return
+        if (collection == null || session.paused) return
+        val wanted = GpsRate.intervalMillis(session.autoPausedForMillis())
+        if (wanted == gpsIntervalMillis) return
+        collection?.cancel()
+        collectFixes(container.locationSource, wanted)
     }
 
     /** Reads this process's CPU use now and then, for the report in Settings. */
