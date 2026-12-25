@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -207,7 +206,7 @@ private fun RecordingHeader(
                 )
             }
 
-            Button(onClick = onStop) { Text(stringResource(R.string.record_stop)) }
+            HoldButton(text = stringResource(R.string.record_stop), onHold = onStop)
         }
     }
 

@@ -226,6 +226,7 @@
     <string name="record_start">Record</string>
     <string name="record_start_failed">Couldn\'t start recording. An earlier unsaved one is in the way.</string>
     <string name="record_stop">Stop</string>
+    <string name="record_stop_hint">Hold Stop for 2 seconds</string>
     <string name="record_stop_title">Stop recording</string>
     <string name="record_stop_to_open">Stop recording to open a track.</string>
     <!-- Spoken for a disabled Save. -->
