@@ -235,7 +235,6 @@ private fun RecordingHeader(
     }
 }
 
-/** Whether the partial workout is reaching the server, in the same words as live sharing's status. */
 /** Which track is followed and whether the recording is on it; red, and spoken as it changes, when it isn't. */
 @Composable
 private fun FollowedLine(follow: FollowLine) {
@@ -258,6 +257,7 @@ private fun FollowedLine(follow: FollowLine) {
     }
 }
 
+/** Whether the partial workout is reaching the server, in the same words as live sharing's status. */
 @Composable
 private fun PartialLine(status: PartialStatus) {
     val context = LocalContext.current

@@ -163,7 +163,7 @@ fun MapScreen(
     // Not read here but where it's shown: it changes every second, and this screen is large.
     val recording = recorder.state.collectAsStateWithLifecycle()
     val partialStatus by recorder.partialStatus.collectAsStateWithLifecycle()
-    val followed by viewModel.followed.collectAsStateWithLifecycle()
+    val followedTrack by viewModel.followed.collectAsStateWithLifecycle()
     val followStatus by viewModel.followStatus.collectAsStateWithLifecycle()
     val isRecording by remember { derivedStateOf { recording.value is RecordingState.Active } }
     val basemaps by viewModel.basemaps.collectAsStateWithLifecycle()
@@ -740,7 +740,7 @@ fun MapScreen(
             entity.recordingId,
             isRecording,
             screen,
-            followed?.id == entity.id,
+            followedTrack?.id == entity.id,
         ) {
             TrackActions(
                 onRename = { screen.renamingId = entity.id },
@@ -771,8 +771,8 @@ fun MapScreen(
                 } else {
                     null
                 },
-                onFollow = if (followed?.id == entity.id) null else ({ viewModel.follow(entity.id) }),
-                onStopFollowing = if (followed?.id == entity.id) viewModel::stopFollowing else null,
+                onFollow = if (followedTrack?.id == entity.id) null else ({ viewModel.follow(entity.id) }),
+                onStopFollowing = if (followedTrack?.id == entity.id) viewModel::stopFollowing else null,
             )
         }
     }
@@ -847,7 +847,7 @@ fun MapScreen(
                         onStop = recorder::requestStop,
                         onMarkWaypoint = recorder::markWaypoint,
                         onAddWaypoint = recorder::addWaypoint,
-                        follow = followed?.let { FollowLine(it.name, followStatus, viewModel::stopFollowing) },
+                        follow = followedTrack?.let { FollowLine(it.name, followStatus, viewModel::stopFollowing) },
                     )
                 }
             }

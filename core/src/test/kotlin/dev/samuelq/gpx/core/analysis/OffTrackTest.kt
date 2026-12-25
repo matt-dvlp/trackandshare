@@ -77,7 +77,13 @@ class OffTrackTest {
 
     private var now = 0L
 
-    private fun monitor() = OffTrackMonitor(clock = { now })
+    /** Already on the track at the start, as most of the tests below want. */
+    private fun monitor() = OffTrackMonitor(clock = { now }).also {
+        now = 0
+        it.onFix(0.0, null, 50.0)
+    }
+
+    private fun unarmedMonitor() = OffTrackMonitor(clock = { now })
 
     private fun OffTrackMonitor.fix(seconds: Long, distance: Double, accuracy: Double? = 5.0, limit: Double = 50.0): OffTrackEvent? {
         now = seconds * 1000
@@ -178,5 +184,41 @@ class OffTrackTest {
         monitor.reset()
         assertFalse(monitor.isOff)
         assertNull(monitor.fix(16, 100.0))
+    }
+
+    @Test
+    fun `starting away from the track says nothing until it has been on it`() {
+        val monitor = unarmedMonitor()
+        assertNull(monitor.fix(0, 150.0))
+        assertNull(monitor.fix(60, 150.0))
+        assertNull(monitor.fix(120, 150.0))
+        assertFalse(monitor.isArmed)
+        assertFalse(monitor.isOff)
+    }
+
+    @Test
+    fun `joining the track and then leaving it is a detour`() {
+        val monitor = unarmedMonitor()
+        assertNull(monitor.fix(0, 150.0))
+        assertNull(monitor.fix(30, 20.0))
+        assertTrue(monitor.isArmed)
+        assertNull(monitor.fix(31, 100.0))
+        assertEquals(OffTrackEvent.WentOff(100.0), monitor.fix(46, 100.0))
+    }
+
+    @Test
+    fun `a poor fix far away does not arm it`() {
+        val monitor = unarmedMonitor()
+        // 80 m off with 100 m of doubt: not within the limit, however it might be.
+        assertNull(monitor.fix(0, 80.0, accuracy = 100.0))
+        assertFalse(monitor.isArmed)
+    }
+
+    @Test
+    fun `reset disarms it`() {
+        val monitor = monitor()
+        assertTrue(monitor.isArmed)
+        monitor.reset()
+        assertFalse(monitor.isArmed)
     }
 }

@@ -303,10 +303,11 @@ class RecordingService : Service() {
             null -> Unit
         }
         controller.updateFollowStatus(
-            if (offTrack.isOff) {
-                FollowStatus.Off(OffTrackAlerts.roundedTo10(distance).toInt())
-            } else {
-                FollowStatus.OnTrack
+            when {
+                offTrack.isOff -> FollowStatus.Off(OffTrackAlerts.roundedTo10(distance).toInt())
+                // Not on it yet: heading for the start, which isn't straying.
+                offTrack.isArmed -> FollowStatus.OnTrack
+                else -> FollowStatus.Waiting
             },
         )
     }

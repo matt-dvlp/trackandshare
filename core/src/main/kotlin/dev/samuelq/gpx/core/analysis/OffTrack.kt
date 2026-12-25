@@ -78,7 +78,8 @@ public sealed interface OffTrackEvent {
  * Turns a stream of distances from a track into the few moments worth telling the user about.
  * Off track once the distance, less the fix's own uncertainty, has stayed over the limit for
  * [GRACE_MILLIS]; back only within half the limit, so wandering along the edge doesn't flap.
- * [clock] is in milliseconds and only has to run forward.
+ * Says nothing until it has seen a fix within the limit ([isArmed]): setting off from a car park
+ * 150 m from the trail isn't straying from it. [clock] is in milliseconds and only has to run forward.
  */
 public class OffTrackMonitor(private val clock: () -> Long) {
 
@@ -89,8 +90,17 @@ public class OffTrackMonitor(private val clock: () -> Long) {
     public var isOff: Boolean = false
         private set
 
+    /** Whether a fix has been within the limit yet, so that leaving the track can be told from not having reached it. */
+    public var isArmed: Boolean = false
+        private set
+
     /** Forgets everything, for a different track or a new recording. */
     public fun reset() {
+        clearDetour()
+        isArmed = false
+    }
+
+    private fun clearDetour() {
         overSince = null
         alertedAt = 0L
         isOff = false
@@ -101,7 +111,8 @@ public class OffTrackMonitor(private val clock: () -> Long) {
         val now = clock()
         if (isOff) {
             if (distanceMeters <= limitMeters / 2.0) {
-                reset()
+                // Still armed: it is on the track, and the next detour counts.
+                clearDetour()
                 return OffTrackEvent.Back
             }
             if (now - alertedAt >= REPEAT_MILLIS) {
@@ -109,6 +120,10 @@ public class OffTrackMonitor(private val clock: () -> Long) {
                 return OffTrackEvent.StillOff(distanceMeters)
             }
             return null
+        }
+        if (!isArmed) {
+            if (distanceMeters > limitMeters) return null
+            isArmed = true
         }
         val effective = (distanceMeters - (accuracyMeters ?: 0.0)).coerceAtLeast(0.0)
         if (effective <= limitMeters) {
