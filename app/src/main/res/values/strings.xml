@@ -296,11 +296,10 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_title">Settings</string>
     <string name="settings_categories">Categories</string>
-    <string name="settings_categories_explanation">Color and map visibility for each category</string>
-    <string name="categories_explanation">A track\'s color is its category\'s. Tracks start off the map: a category set to always on map shows all its tracks, and the others show only the ones you switch on. A recording is orange until you save it.</string>
+    <string name="settings_categories_explanation">Color for each category, and whether its tracks start on the map</string>
+    <string name="categories_explanation">A track\'s color is its category\'s. Tracks start off the map, unless their category is switched on here: then new ones start on it, and turning it on also shows the ones already there. Each track\'s own switch in the list can still turn it off or on. A recording is orange until you save it.</string>
     <string name="categories_color_for">Color for %1$s</string>
-    <string name="categories_always_on_for">%1$s tracks always on the map</string>
-    <string name="library_always_on_map">%1$s: always shown, its category is always on the map</string>
+    <string name="categories_on_by_default_for">New %1$s tracks start on the map</string>
     <string name="settings_track_colors">Track colors</string>
     <string name="track_colors_close_to">Close to the %1$s track color</string>
     <string name="track_colors_dark">Dark theme</string>

@@ -108,8 +108,7 @@ class TrackActions(
     val onRename: () -> Unit,
     val onCategorize: () -> Unit,
     val onShare: () -> Unit,
-    /** Null for a track in a category that is always on the map. */
-    val onHide: (() -> Unit)?,
+    val onHide: () -> Unit,
     /** Null unless the track is hidden, and drawn only while open. */
     val onShow: (() -> Unit)?,
     val onDelete: () -> Unit,

@@ -150,8 +150,9 @@ class SettingsRepository(context: Context) {
         if (argb == null) remove(key) else putInt(key, argb)
     }
 
-    fun setCategoryAlwaysOn(category: String?, on: Boolean) = update {
-        val key = KEY_CATEGORY_ALWAYS_ON + CategoryStyles.keyOf(category)
+    /** Whether tracks saved or imported into [category] start on the map. */
+    fun setCategoryOnByDefault(category: String?, on: Boolean) = update {
+        val key = KEY_CATEGORY_ON_BY_DEFAULT + CategoryStyles.keyOf(category)
         if (on) putBoolean(key, true) else remove(key)
     }
 
@@ -193,14 +194,14 @@ class SettingsRepository(context: Context) {
 
     private fun readCategoryStyles(): CategoryStyles {
         val colors = HashMap<String, Int>()
-        val alwaysOn = HashSet<String>()
+        val onByDefault = HashSet<String>()
         for ((key, value) in prefs.all) {
             when {
                 key.startsWith(KEY_CATEGORY_COLOR) && value is Int -> colors[key.removePrefix(KEY_CATEGORY_COLOR)] = value
-                key.startsWith(KEY_CATEGORY_ALWAYS_ON) && value == true -> alwaysOn += key.removePrefix(KEY_CATEGORY_ALWAYS_ON)
+                key.startsWith(KEY_CATEGORY_ON_BY_DEFAULT) && value == true -> onByDefault += key.removePrefix(KEY_CATEGORY_ON_BY_DEFAULT)
             }
         }
-        return CategoryStyles(colors, alwaysOn)
+        return CategoryStyles(colors, onByDefault)
     }
 
     private fun readRouteColors(dark: Boolean): List<Int> {
@@ -220,7 +221,8 @@ class SettingsRepository(context: Context) {
         const val KEY_TURN_TO_HEADING = "turn_to_heading"
         const val KEY_AUTO_PAUSE = "auto_pause_level"
         const val KEY_CATEGORY_COLOR = "category_color:"
-        const val KEY_CATEGORY_ALWAYS_ON = "category_always_on:"
+        // Named for the first build's "always on map", whose stored switches it keeps.
+        const val KEY_CATEGORY_ON_BY_DEFAULT = "category_always_on:"
         const val KEY_HID_EXISTING_TRACKS = "hid_existing_tracks"
 
         fun routeColorKey(dark: Boolean, slot: RouteColor) = "route_color_${if (dark) "dark" else "light"}_${slot.name}"

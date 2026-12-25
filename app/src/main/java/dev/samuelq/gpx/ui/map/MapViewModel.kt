@@ -19,7 +19,6 @@ import dev.samuelq.gpx.data.record.CpuTimers
 import dev.samuelq.gpx.data.record.RecordingController
 import dev.samuelq.gpx.data.settings.Settings
 import dev.samuelq.gpx.data.settings.SettingsRepository
-import dev.samuelq.gpx.data.track.CategoryStyles
 import dev.samuelq.gpx.data.track.LoadedTrack
 import dev.samuelq.gpx.data.track.ReceivedTrack
 import dev.samuelq.gpx.data.track.TrackEdit
@@ -48,9 +47,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
@@ -167,9 +164,6 @@ class MapViewModel(
      */
     val screenKept = MapScreenState.Kept()
 
-    /** What each category decided: its colour, and whether its tracks always show. */
-    private val categoryStyles: Flow<CategoryStyles> = settings.settings.map { it.categoryStyles }.distinctUntilChanged()
-
     /** For the category dialog to suggest. */
     val categories: StateFlow<List<String>> = repository.categories
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -181,8 +175,8 @@ class MapViewModel(
         viewModelScope.launch { repository.rewritten.collect { refresh(it) } }
         // `update` at every writer: a non-atomic read-modify-write lost renames during geometry loads.
         viewModelScope.launch {
-            combine(repository.tracks, settings.trackOrder, categoryStyles) { all, order, styles ->
-                all.filter(styles::shown).sortedFor(order).asReversed()
+            combine(repository.tracks, settings.trackOrder) { all, order ->
+                all.filter(TrackEntity::visible).sortedFor(order).asReversed()
             }.collect { entities ->
                 _state.update { it.copy(entities = entities, loading = true) }
                 loadMissing(entities)
@@ -196,9 +190,8 @@ class MapViewModel(
                 // while already hidden stays open, drawn until it closes.
                 val focusedId = (requested as? TrackRef.Saved)?.id ?: return@collect
                 val row = all.firstOrNull { it.id == focusedId }
-                val styles = settings.settings.value.categoryStyles
-                val wasVisible = before.firstOrNull { it.id == focusedId }?.let(styles::shown) == true
-                if (row == null || (wasVisible && !styles.shown(row))) focus(null)
+                val wasVisible = before.firstOrNull { it.id == focusedId }?.visible == true
+                if (row == null || (wasVisible && !row.visible)) focus(null)
             }
         }
     }

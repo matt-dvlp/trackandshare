@@ -430,6 +430,13 @@ class TrackRepository(
         settings.markExistingTracksHidden()
     }
 
+    /** Puts the tracks already in [category] on the map, as turning its default on does; each can be switched off again. */
+    suspend fun showCategory(category: String?) = withContext(io) {
+        val key = CategoryStyles.keyOf(category)
+        val ids = dao.all().filter { CategoryStyles.keyOf(it.category) == key }.map { it.id }
+        if (ids.isNotEmpty()) dao.setVisible(ids, true)
+    }
+
     suspend fun setVisible(id: Long, visible: Boolean) = dao.setVisible(id, visible)
 
     suspend fun setVisible(ids: Collection<Long>, visible: Boolean) = dao.setVisible(ids.toList(), visible)
@@ -598,8 +605,8 @@ class TrackRepository(
         color: RouteColor? = null,
         recordingId: String? = null,
     ) = TrackEntity(
-        // Off the map until its category or the user puts it there.
-        visible = false,
+        // Off the map unless its category starts its tracks there; its own switch is the user's after that.
+        visible = settings.settings.value.categoryStyles.startsOnMap(category),
         color = color ?: leastUsed(dao.colorUsage()),
         trackName = name,
         lastOpenedAtEpochMillis = System.currentTimeMillis(),

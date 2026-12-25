@@ -1,22 +1,19 @@
 package dev.samuelq.gpx.data.track
 
-import dev.samuelq.gpx.data.db.TrackEntity
 import java.util.Locale
 
 /**
- * What the user decided about each category: the colour its tracks are drawn in, and whether
- * they always show on the map. Categories ignore case, so both are kept by [keyOf].
+ * What the user decided about each category: the colour its tracks are drawn in, and whether a
+ * track saved or imported into it starts on the map. Each track's own switch still has the last
+ * word. Categories ignore case, so both are kept by [keyOf].
  */
 data class CategoryStyles(
     /** ARGB the user picked, by [keyOf]; a category without one has its [defaultColor]. */
     val colors: Map<String, Int> = emptyMap(),
-    /** The [keyOf] of each category whose tracks always show on the map. */
-    val alwaysOn: Set<String> = emptySet(),
+    /** The [keyOf] of each category whose new tracks start on the map. */
+    val onByDefault: Set<String> = emptySet(),
 ) {
-    fun isAlwaysOn(category: String?): Boolean = keyOf(category) in alwaysOn
-
-    /** Whether the track is on the map: switched on itself, or in a category that always is. */
-    fun shown(track: TrackEntity): Boolean = track.visible || isAlwaysOn(track.category)
+    fun startsOnMap(category: String?): Boolean = keyOf(category) in onByDefault
 
     fun hasCustomColor(category: String?): Boolean = keyOf(category) in colors
 

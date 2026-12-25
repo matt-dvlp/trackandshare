@@ -79,10 +79,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 class CategoriesViewModel(
     private val settings: SettingsRepository,
-    tracks: TrackRepository,
+    private val tracks: TrackRepository,
 ) : ViewModel() {
 
     val styles: StateFlow<CategoryStyles> = settings.settings
@@ -97,7 +98,11 @@ class CategoriesViewModel(
     /** Null restores the default. */
     fun setColor(category: String?, argb: Int?) = settings.setCategoryColor(category, argb)
 
-    fun setAlwaysOn(category: String?, on: Boolean) = settings.setCategoryAlwaysOn(category, on)
+    /** Turning it on also puts the category's existing tracks on the map; off only changes what new ones do. */
+    fun setOnByDefault(category: String?, on: Boolean) {
+        settings.setCategoryOnByDefault(category, on)
+        if (on) viewModelScope.launch { tracks.showCategory(category) }
+    }
 
     companion object {
         val Factory = viewModelFactory {
@@ -165,9 +170,9 @@ fun CategoriesScreen(
             rows.forEach { row ->
                 val name = row.category ?: stringResource(R.string.library_uncategorised)
                 val color = styles.colorIn(row.category, palette)
-                val alwaysOn = styles.isAlwaysOn(row.category)
+                val onByDefault = styles.startsOnMap(row.category)
                 val colorLabel = stringResource(R.string.categories_color_for, name)
-                val switchLabel = stringResource(R.string.categories_always_on_for, name)
+                val switchLabel = stringResource(R.string.categories_on_by_default_for, name)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -190,8 +195,8 @@ fun CategoriesScreen(
                         modifier = Modifier.weight(1f),
                     )
                     Switch(
-                        checked = alwaysOn,
-                        onCheckedChange = { viewModel.setAlwaysOn(row.category, it) },
+                        checked = onByDefault,
+                        onCheckedChange = { viewModel.setOnByDefault(row.category, it) },
                         modifier = Modifier.semantics { contentDescription = switchLabel },
                     )
                 }

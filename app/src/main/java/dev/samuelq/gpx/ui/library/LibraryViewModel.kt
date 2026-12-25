@@ -116,16 +116,10 @@ class LibraryViewModel(
 
     /** Null until loaded, so the empty state doesn't flash during the entry animation. */
     val listing: StateFlow<Listing?> =
-        combine(
-            combine(repository.tracks, categoryStyles) { tracks, styles -> tracks to styles },
-            _query,
-            order,
-            inArea,
-            shownOnly,
-        ) { (tracks, styles), query, order, inArea, shownOnly ->
+        combine(repository.tracks, _query, order, inArea, shownOnly) { tracks, query, order, inArea, shownOnly ->
             val area = area.takeIf { inArea }
             val shown = tracks.filter {
-                it.matches(query) && (!shownOnly || styles.shown(it)) && (area == null || it.bounds.overlaps(area))
+                it.matches(query) && (!shownOnly || it.visible) && (area == null || it.bounds.overlaps(area))
             }
             Listing(shown.sortedFor(order).groupedByCategory(), tracks.size)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

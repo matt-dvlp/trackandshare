@@ -1,8 +1,5 @@
 package dev.samuelq.gpx.data.track
 
-import dev.samuelq.gpx.core.model.GeoBounds
-import dev.samuelq.gpx.data.db.TrackEntity
-import dev.samuelq.gpx.data.db.TrackSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,14 +8,6 @@ import kotlin.test.assertTrue
 
 class CategoryStylesTest {
     private val palette = RouteColors.LIGHT
-
-    private fun track(category: String?, visible: Boolean) = TrackEntity(
-        trackName = null,
-        lastOpenedAtEpochMillis = 0,
-        visible = visible,
-        summary = TrackSummary(null, 0.0, 0.0, GeoBounds(0.0, 0.0, 1.0, 1.0)),
-        category = category,
-    )
 
     @Test
     fun `keys ignore case and spaces, and blank is no category`() {
@@ -53,23 +42,13 @@ class CategoryStylesTest {
     }
 
     @Test
-    fun `a hidden track shows only in an always-on category`() {
-        val styles = CategoryStyles(alwaysOn = setOf("walking"))
-        assertTrue(styles.shown(track("Walking", visible = false)))
-        assertTrue(styles.shown(track("walking", visible = false)))
-        assertFalse(styles.shown(track("Hiking", visible = false)))
-        assertFalse(styles.shown(track(null, visible = false)))
-    }
-
-    @Test
-    fun `a switched-on track shows whatever its category does`() {
-        assertTrue(CategoryStyles().shown(track("Hiking", visible = true)))
-    }
-
-    @Test
-    fun `uncategorised can be always on too`() {
-        val styles = CategoryStyles(alwaysOn = setOf(""))
-        assertTrue(styles.shown(track(null, visible = false)))
+    fun `a category starts its tracks on the map whatever the spelling, and others do not`() {
+        val styles = CategoryStyles(onByDefault = setOf("walking", ""))
+        assertTrue(styles.startsOnMap("Walking"))
+        assertTrue(styles.startsOnMap(" WALKING "))
+        assertTrue(styles.startsOnMap(null))
+        assertFalse(styles.startsOnMap("Hiking"))
+        assertFalse(CategoryStyles().startsOnMap("Walking"))
     }
 
     @Test

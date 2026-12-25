@@ -395,8 +395,6 @@ fun LibraryScreen(
                                     divider = index < section.tracks.lastIndex,
                                     track = track,
                                     color = categoryStyles.colorIn(track.category, palette),
-                                    shown = categoryStyles.shown(track),
-                                    alwaysOn = categoryStyles.isAlwaysOn(track.category),
                                     sizeBytes = sizes[track.id],
                                     selected = track.id in selection,
                                     selectionActive = selection.isNotEmpty(),
@@ -624,10 +622,6 @@ private fun TrackRow(
     track: TrackEntity,
     /** What its category draws it in. */
     color: Color,
-    /** On the map: switched on, or in a category that always is. */
-    shown: Boolean,
-    /** Its category keeps it on the map, so the switch can't turn it off. */
-    alwaysOn: Boolean,
     sizeBytes: Long?,
     selected: Boolean,
     selectionActive: Boolean,
@@ -643,7 +637,6 @@ private fun TrackRow(
     val formatters = LocalFormatters.current
     val title = track.title
     val showOnMap = stringResource(R.string.library_show_on_map, title)
-    val alwaysOnMap = stringResource(R.string.library_always_on_map, title)
     val openLabel = stringResource(R.string.library_open_on_map)
     val selectLabel = stringResource(R.string.library_select)
     val renameLabel = stringResource(R.string.action_rename)
@@ -760,12 +753,9 @@ private fun TrackRow(
             }
             if (!selectionActive) {
                 Switch(
-                    checked = shown,
+                    checked = track.visible,
                     onCheckedChange = { onToggleVisible() },
-                    enabled = !alwaysOn,
-                    modifier = Modifier.padding(start = 8.dp).semantics {
-                        contentDescription = if (alwaysOn) alwaysOnMap else showOnMap
-                    },
+                    modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = showOnMap },
                 )
                 TrackMenu(onRename, onCategorize, onShare, onHide = null, onDelete, trackTitle = title)
             }

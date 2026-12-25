@@ -718,15 +718,12 @@ fun MapScreen(
 
     // Null until a new import's row arrives.
     val actions = focusedTrack?.let { state.entity(it.id) }?.let { entity ->
-        val shown = categoryStyles.shown(entity)
-        val alwaysOn = categoryStyles.isAlwaysOn(entity.category)
         remember(
             entity.id,
             entity.trackName,
             entity.startedAtEpochMillis,
             entity.category,
-            shown,
-            alwaysOn,
+            entity.visible,
             entity.recordingId,
             isRecording,
             screen,
@@ -735,16 +732,11 @@ fun MapScreen(
                 onRename = { screen.renamingId = entity.id },
                 onCategorize = { screen.categorizingId = entity.id },
                 onShare = { scope.launch { context.shareTrack(entity, viewModel.fileToShare(entity)) } },
-                // An always-on category can't be hidden track by track: its page says so.
-                onHide = if (alwaysOn) {
-                    null
-                } else {
-                    {
-                        viewModel.hide(entity.id)
-                        viewModel.focus(null)
-                    }
+                onHide = {
+                    viewModel.hide(entity.id)
+                    viewModel.focus(null)
                 },
-                onShow = if (shown) null else ({ viewModel.show(entity.id) }),
+                onShow = if (entity.visible) null else ({ viewModel.show(entity.id) }),
                 onDelete = {
                     // Unfocus first so the sheet doesn't show a deleted row.
                     viewModel.focus(null)
