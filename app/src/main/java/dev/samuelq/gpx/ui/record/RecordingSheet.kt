@@ -1,6 +1,8 @@
 package dev.samuelq.gpx.ui.record
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
@@ -26,8 +29,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
@@ -52,7 +57,7 @@ import dev.samuelq.gpx.ui.EdgePadding
 import dev.samuelq.gpx.ui.format.Formatters
 import dev.samuelq.gpx.ui.format.LocalFormatters
 import dev.samuelq.gpx.ui.format.spokenDuration
-import dev.samuelq.gpx.ui.track.ColorDot
+import dev.samuelq.gpx.ui.track.ColorDotSize
 import dev.samuelq.gpx.ui.track.ProfileSheet
 import dev.samuelq.gpx.ui.track.Stat
 import dev.samuelq.gpx.ui.track.StatRow
@@ -64,9 +69,8 @@ fun RecordingSheet(
     state: RecordingState.Active,
     /** How the partial workout's sending goes; null when it isn't sent from here. */
     partial: PartialStatus?,
-    /** The slot it's drawn in and will be saved with. */
-    colorSlot: Int,
-    onColor: (Int) -> Unit,
+    /** What the line is drawn in until the recording is saved. */
+    color: Color,
     /** Null until the recording has moved; the sheet shows empty charts meanwhile. */
     profile: TrackProfile?,
     maxHeight: Dp,
@@ -96,7 +100,7 @@ fun RecordingSheet(
         onPeekHeightChange = onPeekHeightChange,
         pointCount = state.pointCount,
     ) {
-        RecordingHeader(state, partial, colorSlot, onColor, onPause, onResume, onStop, onMarkWaypoint, onAddWaypoint)
+        RecordingHeader(state, partial, color, onPause, onResume, onStop, onMarkWaypoint, onAddWaypoint)
     }
 }
 
@@ -105,8 +109,7 @@ fun RecordingSheet(
 private fun RecordingHeader(
     state: RecordingState.Active,
     partial: PartialStatus?,
-    colorSlot: Int,
-    onColor: (Int) -> Unit,
+    color: Color,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onStop: () -> Unit,
@@ -148,7 +151,7 @@ private fun RecordingHeader(
         // Like a track's title: what's happening, then the numbers, then controls.
         Row(verticalAlignment = Alignment.CenterVertically) {
             // Where a track's sheet has it, so stopping doesn't move it.
-            ColorDot(colorSlot, onColor)
+            Box(Modifier.size(ColorDotSize).clip(CircleShape).background(color))
             Spacer(Modifier.width(12.dp))
             Text(
                 text = listOfNotNull(status, waypointCount).joinToString(Formatters.SEPARATOR),

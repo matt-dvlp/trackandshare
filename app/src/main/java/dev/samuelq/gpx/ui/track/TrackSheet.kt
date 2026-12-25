@@ -108,13 +108,12 @@ class TrackActions(
     val onRename: () -> Unit,
     val onCategorize: () -> Unit,
     val onShare: () -> Unit,
-    val onHide: () -> Unit,
+    /** Null for a track in a category that is always on the map. */
+    val onHide: (() -> Unit)?,
     /** Null unless the track is hidden, and drawn only while open. */
     val onShow: (() -> Unit)?,
     val onDelete: () -> Unit,
     val onTrim: () -> Unit,
-    val colorIndex: Int,
-    val onColor: (Int) -> Unit,
     /** Null unless the app recorded the track and nothing is being recorded; adds another leg to it. */
     val onContinue: (() -> Unit)? = null,
 )
@@ -808,8 +807,7 @@ private fun SheetTitle(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        actions?.let { ColorDot(it.colorIndex, it.onColor) }
-            ?: Box(Modifier.size(ColorDotSize).clip(CircleShape).background(routeColor))
+        Box(Modifier.size(ColorDotSize).clip(CircleShape).background(routeColor))
         Spacer(Modifier.width(12.dp))
         Text(
             text = name,

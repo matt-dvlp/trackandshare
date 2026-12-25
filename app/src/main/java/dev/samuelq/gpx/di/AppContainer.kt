@@ -108,6 +108,10 @@ class AppContainer(context: Context) {
      * Sends what is waiting at launch, and again whenever the upload's address, token or switch changes
      * (which also gives another go to uploads the server refused for their credentials).
      */
+    fun hideExistingTracksOnce() {
+        applicationScope.launch { runCatching { trackRepository.hideExistingOnce() } }
+    }
+
     fun startUploads() {
         // Tracks saved before the row kept the recording's id take their upload's, so they can be continued.
         applicationScope.launch {

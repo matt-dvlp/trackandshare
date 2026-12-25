@@ -63,9 +63,6 @@
 
     <string name="library_categorize_failed">Couldn\'t change the category.</string>
     <string name="library_clear_selection">Clear selection</string>
-    <string name="library_color">Color: %1$s</string>
-    <string name="library_color_change">Change color</string>
-    <string name="library_color_edit">Edit colors</string>
     <plurals name="library_deleted">
         <item quantity="one">Deleted %d track.</item>
         <item quantity="other">Deleted %d tracks.</item>
@@ -298,6 +295,12 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_title">Settings</string>
+    <string name="settings_categories">Categories</string>
+    <string name="settings_categories_explanation">Color and map visibility for each category</string>
+    <string name="categories_explanation">A track\'s color is its category\'s. Tracks start off the map: a category set to always on map shows all its tracks, and the others show only the ones you switch on. A recording is orange until you save it.</string>
+    <string name="categories_color_for">Color for %1$s</string>
+    <string name="categories_always_on_for">%1$s tracks always on the map</string>
+    <string name="library_always_on_map">%1$s: always shown, its category is always on the map</string>
     <string name="settings_track_colors">Track colors</string>
     <string name="track_colors_close_to">Close to the %1$s track color</string>
     <string name="track_colors_dark">Dark theme</string>

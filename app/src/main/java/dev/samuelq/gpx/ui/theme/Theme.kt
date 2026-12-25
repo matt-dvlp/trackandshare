@@ -13,10 +13,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import dev.samuelq.gpx.data.settings.Settings
+import dev.samuelq.gpx.data.track.LiveRouteColor
 
 internal val LocalChartColors = staticCompositionLocalOf<ChartColors> { error("Outside GpxTheme") }
 
 internal val LocalRoutePalette = staticCompositionLocalOf<List<Color>> { error("Outside GpxTheme") }
+
+internal val LocalLiveColor = staticCompositionLocalOf<Color> { error("Outside GpxTheme") }
 
 /** Light or dark as the configuration says, which the theme setting overrides per app. */
 @Composable
@@ -25,10 +28,12 @@ fun GpxTheme(settings: Settings, content: @Composable () -> Unit) {
     val colorScheme = dynamicScheme(darkTheme)
     val routeArgb = if (darkTheme) settings.routeColorsDark else settings.routeColorsLight
     val routePalette = remember(routeArgb) { routeArgb.map(::Color) }
+    val liveColor = Color(if (darkTheme) LiveRouteColor.DARK else LiveRouteColor.LIGHT)
 
     CompositionLocalProvider(
         LocalChartColors provides ChartColors.of(colorScheme, darkTheme),
         LocalRoutePalette provides routePalette,
+        LocalLiveColor provides liveColor,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -46,3 +51,7 @@ fun dynamicScheme(dark: Boolean): ColorScheme {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     }
 }
+
+/** The line of the track being recorded, whatever its category will be. */
+@Composable
+fun liveRouteColor(): Color = LocalLiveColor.current

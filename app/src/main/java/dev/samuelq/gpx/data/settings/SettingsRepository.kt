@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import dev.samuelq.gpx.core.model.UnitSystem
+import dev.samuelq.gpx.data.track.CategoryStyles
 import dev.samuelq.gpx.data.track.RouteColor
 import dev.samuelq.gpx.data.track.RouteColors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,8 @@ data class Settings(
     val turnToHeading: Boolean = true,
     /** 0 is off; 1 to 3 pick one of [AutoPause]'s speeds, in the units' own. */
     val autoPauseLevel: Int = 0,
+    /** Colour and map visibility per category. */
+    val categoryStyles: CategoryStyles = CategoryStyles(),
 )
 
 /** The speed a recording pauses itself below, which it needs to pick up again 1.5 times over. */
@@ -141,6 +144,22 @@ class SettingsRepository(context: Context) {
         if (argb == null) remove(key) else putInt(key, argb)
     }
 
+    /** Null restores the category's default colour. A blank [category] is the uncategorised tracks. */
+    fun setCategoryColor(category: String?, argb: Int?) = update {
+        val key = KEY_CATEGORY_COLOR + CategoryStyles.keyOf(category)
+        if (argb == null) remove(key) else putInt(key, argb)
+    }
+
+    fun setCategoryAlwaysOn(category: String?, on: Boolean) = update {
+        val key = KEY_CATEGORY_ALWAYS_ON + CategoryStyles.keyOf(category)
+        if (on) putBoolean(key, true) else remove(key)
+    }
+
+    /** Whether the tracks that were on the map before categories decided that have been taken off it. */
+    fun hasHiddenExistingTracks(): Boolean = prefs.getBoolean(KEY_HID_EXISTING_TRACKS, false)
+
+    fun markExistingTracksHidden() = prefs.edit { putBoolean(KEY_HID_EXISTING_TRACKS, true) }
+
     /** The category the last saved recording had, which the next one is offered. */
     private val _lastRecordingCategory = MutableStateFlow(prefs.getString(KEY_LAST_RECORDING_CATEGORY, null))
     val lastRecordingCategory: StateFlow<String?> = _lastRecordingCategory.asStateFlow()
@@ -169,7 +188,20 @@ class SettingsRepository(context: Context) {
         routeColorsDark = readRouteColors(dark = true),
         turnToHeading = prefs.getBoolean(KEY_TURN_TO_HEADING, Settings().turnToHeading),
         autoPauseLevel = prefs.getInt(KEY_AUTO_PAUSE, 0).coerceIn(0, AutoPause.LEVELS),
+        categoryStyles = readCategoryStyles(),
     )
+
+    private fun readCategoryStyles(): CategoryStyles {
+        val colors = HashMap<String, Int>()
+        val alwaysOn = HashSet<String>()
+        for ((key, value) in prefs.all) {
+            when {
+                key.startsWith(KEY_CATEGORY_COLOR) && value is Int -> colors[key.removePrefix(KEY_CATEGORY_COLOR)] = value
+                key.startsWith(KEY_CATEGORY_ALWAYS_ON) && value == true -> alwaysOn += key.removePrefix(KEY_CATEGORY_ALWAYS_ON)
+            }
+        }
+        return CategoryStyles(colors, alwaysOn)
+    }
 
     private fun readRouteColors(dark: Boolean): List<Int> {
         val defaults = if (dark) RouteColors.DARK else RouteColors.LIGHT
@@ -187,6 +219,9 @@ class SettingsRepository(context: Context) {
         const val KEY_MAP_STYLE = "map_style"
         const val KEY_TURN_TO_HEADING = "turn_to_heading"
         const val KEY_AUTO_PAUSE = "auto_pause_level"
+        const val KEY_CATEGORY_COLOR = "category_color:"
+        const val KEY_CATEGORY_ALWAYS_ON = "category_always_on:"
+        const val KEY_HID_EXISTING_TRACKS = "hid_existing_tracks"
 
         fun routeColorKey(dark: Boolean, slot: RouteColor) = "route_color_${if (dark) "dark" else "light"}_${slot.name}"
     }

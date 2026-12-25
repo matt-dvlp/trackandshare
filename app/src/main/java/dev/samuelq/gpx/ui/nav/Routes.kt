@@ -31,3 +31,6 @@ data object LibrariesRoute
 
 @Serializable
 data object TrackColorsRoute
+
+@Serializable
+data object CategoriesRoute

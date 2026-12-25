@@ -16,6 +16,7 @@ import dev.samuelq.gpx.data.db.TrackEntity
 import dev.samuelq.gpx.data.settings.SettingsRepository
 import dev.samuelq.gpx.data.settings.TrackOrder
 import dev.samuelq.gpx.data.settings.TrackSort
+import dev.samuelq.gpx.data.track.CategoryStyles
 import dev.samuelq.gpx.data.track.TrackRepository
 import dev.samuelq.gpx.data.track.title
 import dev.samuelq.gpx.di.appContainer
@@ -31,7 +32,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -81,6 +84,12 @@ class LibraryViewModel(
 
     val order: StateFlow<TrackOrder> = settings.trackOrder
 
+    /** What each category decided: its colour, and whether its tracks always show on the map. */
+    val categoryStyles: StateFlow<CategoryStyles> = settings.settings
+        .map { it.categoryStyles }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, settings.settings.value.categoryStyles)
+
     /** What the map showed on the way here; null if it showed nothing yet. */
     val area: GeoBounds? = savedState.toRoute<LibraryRoute>().area
 
@@ -107,10 +116,16 @@ class LibraryViewModel(
 
     /** Null until loaded, so the empty state doesn't flash during the entry animation. */
     val listing: StateFlow<Listing?> =
-        combine(repository.tracks, _query, order, inArea, shownOnly) { tracks, query, order, inArea, shownOnly ->
+        combine(
+            combine(repository.tracks, categoryStyles) { tracks, styles -> tracks to styles },
+            _query,
+            order,
+            inArea,
+            shownOnly,
+        ) { (tracks, styles), query, order, inArea, shownOnly ->
             val area = area.takeIf { inArea }
             val shown = tracks.filter {
-                it.matches(query) && (!shownOnly || it.visible) && (area == null || it.bounds.overlaps(area))
+                it.matches(query) && (!shownOnly || styles.shown(it)) && (area == null || it.bounds.overlaps(area))
             }
             Listing(shown.sortedFor(order).groupedByCategory(), tracks.size)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -219,10 +234,6 @@ class LibraryViewModel(
     }
 
     suspend fun fileToShare(track: TrackEntity): File = repository.fileToShare(track)
-
-    fun setColor(id: Long, colorIndex: Int) {
-        viewModelScope.launch { repository.setColor(id, colorIndex) }
-    }
 
     /**
      * Ends the selection, as the action it was made for: the rows' switches then show the

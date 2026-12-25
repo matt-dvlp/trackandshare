@@ -17,6 +17,7 @@ class GpxApplication : Application() {
         container.loadOfflineMaps()
         container.reportInterruptedSharing()
         container.startUploads()
+        container.hideExistingTracksOnce()
         container.trackRepository.purgeAtLaunch()
     }
 }

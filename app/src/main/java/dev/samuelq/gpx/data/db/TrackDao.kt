@@ -93,8 +93,8 @@ interface TrackDao {
     @Query("UPDATE tracks SET visible = :visible WHERE id = :id")
     suspend fun setVisible(id: Long, visible: Boolean)
 
-    @Query("UPDATE tracks SET color = :color WHERE id = :id")
-    suspend fun setColor(id: Long, color: RouteColor)
+    @Query("UPDATE tracks SET visible = 0")
+    suspend fun hideAll()
 
     @Query("UPDATE tracks SET visible = :visible WHERE id IN (:ids)")
     suspend fun setVisible(ids: List<Long>, visible: Boolean)

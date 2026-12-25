@@ -2,7 +2,9 @@ package dev.samuelq.gpx.ui.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import dev.samuelq.gpx.R
+import dev.samuelq.gpx.data.track.CategoryStyles
 import dev.samuelq.gpx.data.track.RouteColor
 import dev.samuelq.gpx.data.track.RouteColors
 
@@ -24,6 +26,10 @@ val RouteColorNames = listOf(
 ).also { check(it.size == RouteColor.entries.size) }
 
 fun List<Color>.slot(index: Int): Color = this[index.mod(size)]
+
+/** What [category]'s tracks are drawn in, its defaults taken from [palette]. */
+fun CategoryStyles.colorIn(category: String?, palette: List<Color>): Color =
+    Color(colorOf(category, palette.map { it.toArgb() }))
 
 /** The user's route colours for the current theme; defaults in [RouteColors]. */
 @androidx.compose.runtime.Composable

@@ -420,6 +420,16 @@ class TrackRepository(
         }.recoverFailure()
     }
 
+    /**
+     * Once, when tracks stopped starting on the map: takes the ones already here off it, so only
+     * always-on categories show until the user says otherwise. The flag is set after the write.
+     */
+    suspend fun hideExistingOnce() = withContext(io) {
+        if (settings.hasHiddenExistingTracks()) return@withContext
+        dao.hideAll()
+        settings.markExistingTracksHidden()
+    }
+
     suspend fun setVisible(id: Long, visible: Boolean) = dao.setVisible(id, visible)
 
     suspend fun setVisible(ids: Collection<Long>, visible: Boolean) = dao.setVisible(ids.toList(), visible)
@@ -432,7 +442,6 @@ class TrackRepository(
         dao.setVisibility(shown.map { it.key }, hidden.map { it.key })
     }
 
-    suspend fun setColor(id: Long, slot: Int) = dao.setColor(id, RouteColor.at(slot))
 
     /** Hides [ids] until [undoDelete] or [commitDelete]. */
     fun deleteLater(ids: Collection<Long>) = pendingDelete.update { it + ids }
@@ -589,6 +598,8 @@ class TrackRepository(
         color: RouteColor? = null,
         recordingId: String? = null,
     ) = TrackEntity(
+        // Off the map until its category or the user puts it there.
+        visible = false,
         color = color ?: leastUsed(dao.colorUsage()),
         trackName = name,
         lastOpenedAtEpochMillis = System.currentTimeMillis(),

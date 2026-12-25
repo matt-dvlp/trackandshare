@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,6 +62,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -106,7 +108,9 @@ import dev.samuelq.gpx.ui.readFirst
 import dev.samuelq.gpx.ui.readableWidth
 import dev.samuelq.gpx.ui.screenSnackbars
 import dev.samuelq.gpx.ui.track.CategoryDialog
-import dev.samuelq.gpx.ui.track.ColorDot
+import dev.samuelq.gpx.ui.track.ColorDotSize
+import dev.samuelq.gpx.ui.theme.colorIn
+import dev.samuelq.gpx.ui.theme.routePalette
 import dev.samuelq.gpx.ui.track.TrackMenu
 import dev.samuelq.gpx.ui.track.TrackNameDialog
 import dev.samuelq.gpx.ui.track.shareTrack
@@ -127,6 +131,8 @@ fun LibraryScreen(
     val order by viewModel.order.collectAsStateWithLifecycle()
     val loaded by viewModel.listing.collectAsStateWithLifecycle()
     val sizes by viewModel.sizes.collectAsStateWithLifecycle()
+    val categoryStyles by viewModel.categoryStyles.collectAsStateWithLifecycle()
+    val palette = routePalette()
     val tracks = loaded?.tracks.orEmpty()
     val sections = remember(tracks) { tracks.sections() }
     // Not for a library no one has sorted yet.
@@ -388,6 +394,9 @@ fun LibraryScreen(
                                     // The next header's line ends the group.
                                     divider = index < section.tracks.lastIndex,
                                     track = track,
+                                    color = categoryStyles.colorIn(track.category, palette),
+                                    shown = categoryStyles.shown(track),
+                                    alwaysOn = categoryStyles.isAlwaysOn(track.category),
                                     sizeBytes = sizes[track.id],
                                     selected = track.id in selection,
                                     selectionActive = selection.isNotEmpty(),
@@ -395,7 +404,6 @@ fun LibraryScreen(
                                     onOpen = { onOpenTrack(track.id) },
                                     onToggleSelected = { viewModel.toggleSelected(track.id) },
                                     onToggleVisible = { viewModel.setVisible(track.id, !track.visible) },
-                                    onColor = { viewModel.setColor(track.id, it) },
                                     onShare = {
                                         scope.launch { context.shareTrack(track, viewModel.fileToShare(track)) }
                                     },
@@ -614,13 +622,18 @@ private fun TrackRow(
     indent: Dp,
     divider: Boolean,
     track: TrackEntity,
+    /** What its category draws it in. */
+    color: Color,
+    /** On the map: switched on, or in a category that always is. */
+    shown: Boolean,
+    /** Its category keeps it on the map, so the switch can't turn it off. */
+    alwaysOn: Boolean,
     sizeBytes: Long?,
     selected: Boolean,
     selectionActive: Boolean,
     onOpen: () -> Unit,
     onToggleSelected: () -> Unit,
     onToggleVisible: () -> Unit,
-    onColor: (Int) -> Unit,
     onShare: () -> Unit,
     onRename: () -> Unit,
     onCategorize: () -> Unit,
@@ -630,6 +643,7 @@ private fun TrackRow(
     val formatters = LocalFormatters.current
     val title = track.title
     val showOnMap = stringResource(R.string.library_show_on_map, title)
+    val alwaysOnMap = stringResource(R.string.library_always_on_map, title)
     val openLabel = stringResource(R.string.library_open_on_map)
     val selectLabel = stringResource(R.string.library_select)
     val renameLabel = stringResource(R.string.action_rename)
@@ -718,7 +732,7 @@ private fun TrackRow(
                     // The row toggles, so it's one stop that says what's selected.
                     Checkbox(checked = selected, onCheckedChange = null)
                 } else {
-                    ColorDot(track.color.ordinal, onColor)
+                    Box(Modifier.size(ColorDotSize).clip(CircleShape).background(color))
                 }
             }
             Spacer(Modifier.width(16.dp))
@@ -746,9 +760,12 @@ private fun TrackRow(
             }
             if (!selectionActive) {
                 Switch(
-                    checked = track.visible,
+                    checked = shown,
                     onCheckedChange = { onToggleVisible() },
-                    modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = showOnMap },
+                    enabled = !alwaysOn,
+                    modifier = Modifier.padding(start = 8.dp).semantics {
+                        contentDescription = if (alwaysOn) alwaysOnMap else showOnMap
+                    },
                 )
                 TrackMenu(onRename, onCategorize, onShare, onHide = null, onDelete, trackTitle = title)
             }
