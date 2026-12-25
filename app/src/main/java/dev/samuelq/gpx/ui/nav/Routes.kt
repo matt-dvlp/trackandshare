@@ -30,7 +30,4 @@ data class SettingsRoute(val importMap: Boolean = false)
 data object LibrariesRoute
 
 @Serializable
-data object TrackColorsRoute
-
-@Serializable
 data object CategoriesRoute

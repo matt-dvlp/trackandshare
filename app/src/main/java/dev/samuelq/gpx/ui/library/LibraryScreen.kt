@@ -106,6 +106,7 @@ import dev.samuelq.gpx.ui.format.spokenKilobytes
 import dev.samuelq.gpx.ui.isLargeText
 import dev.samuelq.gpx.ui.readFirst
 import dev.samuelq.gpx.ui.readableWidth
+import dev.samuelq.gpx.ui.record.FollowStartDialog
 import dev.samuelq.gpx.ui.screenSnackbars
 import dev.samuelq.gpx.ui.track.CategoryDialog
 import dev.samuelq.gpx.ui.track.ColorDotSize
@@ -124,6 +125,8 @@ import kotlinx.coroutines.launch
 fun LibraryScreen(
     onOpenTrack: (Long) -> Unit,
     onImportedTrack: (Long) -> Unit,
+    /** Back to the map, which starts the recording. */
+    onStartWorkout: () -> Unit,
     onBack: () -> Unit,
     viewModel: LibraryViewModel = viewModel(factory = LibraryViewModel.Factory),
 ) {
@@ -133,6 +136,8 @@ fun LibraryScreen(
     val sizes by viewModel.sizes.collectAsStateWithLifecycle()
     val categoryStyles by viewModel.categoryStyles.collectAsStateWithLifecycle()
     val followedId by viewModel.followedId.collectAsStateWithLifecycle()
+    // Asked once a track is picked with nothing recording; Wait, or leaving it, keeps following.
+    var followPrompt by rememberSaveable { mutableStateOf<String?>(null) }
     val palette = routePalette()
     val tracks = loaded?.tracks.orEmpty()
     val sections = remember(tracks) { tracks.sections() }
@@ -222,18 +227,33 @@ fun LibraryScreen(
         ActivityResultContracts.OpenDocumentTree(),
     ) { folder -> viewModel.finishExportAll(folder) }
 
+    followPrompt?.let { name ->
+        FollowStartDialog(
+            name = name,
+            onStart = {
+                followPrompt = null
+                viewModel.startWorkout()
+                onStartWorkout()
+            },
+            onWait = {
+                followPrompt = null
+                scope.launch { snackbars.say(resources.getString(R.string.follow_started_idle, name)) }
+            },
+        )
+    }
+
     LaunchedEffect(viewModel) {
         fun say(message: String) = launch { snackbars.say(message) }
         viewModel.events.collect { event ->
             when (event) {
                 is LibraryEvent.Imported -> onImportedTrack(event.id)
                 is LibraryEvent.Say -> say(resources.getString(event.text))
-                is LibraryEvent.Following -> say(
-                    resources.getString(
-                        if (event.recording) R.string.follow_started else R.string.follow_started_idle,
-                        event.name,
-                    ),
-                )
+                is LibraryEvent.Following ->
+                    if (event.recording) {
+                        say(resources.getString(R.string.follow_started, event.name))
+                    } else {
+                        followPrompt = event.name
+                    }
                 is LibraryEvent.ImportedAll -> say(
                     allOrSome(
                         event.imported,

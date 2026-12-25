@@ -140,6 +140,13 @@ class MapViewModel(
         follower?.stop()
     }
 
+    /** "Start workout" was picked in the library, which has no Record button of its own. */
+    val startRequested: StateFlow<Boolean> = follower?.startRequested ?: MutableStateFlow(false)
+
+    fun startHandled() {
+        follower?.startHandled()
+    }
+
     /** Where each recording's upload stands, by track row id; empty when uploads are unavailable. */
     val uploads: StateFlow<Map<Long, UploadEntry>> =
         uploader?.entries ?: MutableStateFlow<Map<Long, UploadEntry>>(emptyMap())

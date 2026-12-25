@@ -123,7 +123,6 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     onBack: () -> Unit,
     onOpenLibraries: () -> Unit,
-    onOpenTrackColors: () -> Unit,
     onOpenCategories: () -> Unit,
     /** Back to the map, framing the file named. */
     onShowMap: (String) -> Unit,
@@ -339,11 +338,6 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_categories),
                 explanation = stringResource(R.string.settings_categories_explanation),
                 onClick = onOpenCategories,
-            )
-            PageRow(
-                title = stringResource(R.string.settings_track_colors),
-                explanation = stringResource(R.string.track_colors_explanation),
-                onClick = onOpenTrackColors,
             )
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))

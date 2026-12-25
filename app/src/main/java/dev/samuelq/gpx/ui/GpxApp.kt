@@ -27,14 +27,12 @@ import dev.samuelq.gpx.ui.nav.LibraryRoute
 import dev.samuelq.gpx.ui.nav.MapRoute
 import dev.samuelq.gpx.ui.nav.SettingsRoute
 import dev.samuelq.gpx.ui.nav.CategoriesRoute
-import dev.samuelq.gpx.ui.nav.TrackColorsRoute
 import dev.samuelq.gpx.ui.record.RecordingViewModel
 import dev.samuelq.gpx.ui.record.StopRecordingDialog
 import dev.samuelq.gpx.ui.settings.LibrariesScreen
 import dev.samuelq.gpx.ui.settings.SettingsScreen
 import dev.samuelq.gpx.ui.settings.SettingsViewModel
 import dev.samuelq.gpx.ui.settings.CategoriesScreen
-import dev.samuelq.gpx.ui.settings.TrackColorsScreen
 import dev.samuelq.gpx.ui.track.TrackRef
 
 /** A track is a selection on the map, not a destination. */
@@ -99,6 +97,7 @@ fun GpxApp(incomingFiles: List<Uri>, onIncomingFilesHandled: () -> Unit) {
                 LibraryScreen(
                     onOpenTrack = { id -> navController.backToMap(FOCUS_KEY, id) },
                     onImportedTrack = { id -> navController.backToMap(IMPORTED_KEY, id) },
+                    onStartWorkout = dropUnlessResumed { navController.popBackStack() },
                     // A second tap mid-transition would otherwise pop the map too.
                     onBack = dropUnlessResumed { navController.popBackStack() },
                 )
@@ -108,7 +107,6 @@ fun GpxApp(incomingFiles: List<Uri>, onIncomingFilesHandled: () -> Unit) {
                 SettingsScreen(
                     onBack = dropUnlessResumed { navController.popBackStack() },
                     onOpenLibraries = { navController.open(LibrariesRoute) },
-                    onOpenTrackColors = { navController.open(TrackColorsRoute) },
                     onOpenCategories = { navController.open(CategoriesRoute) },
                     onShowMap = { name -> navController.backToMap(SHOW_MAP_KEY, name) },
                     importMapOnOpen = entry.toRoute<SettingsRoute>().importMap,
@@ -117,10 +115,6 @@ fun GpxApp(incomingFiles: List<Uri>, onIncomingFilesHandled: () -> Unit) {
 
             composable<CategoriesRoute> {
                 CategoriesScreen(onBack = dropUnlessResumed { navController.popBackStack() })
-            }
-
-            composable<TrackColorsRoute> {
-                TrackColorsScreen(onBack = dropUnlessResumed { navController.popBackStack() })
             }
 
             composable<LibrariesRoute> {

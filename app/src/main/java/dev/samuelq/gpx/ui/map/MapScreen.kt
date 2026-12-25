@@ -94,6 +94,7 @@ import dev.samuelq.gpx.ui.format.LocalFormatters
 import dev.samuelq.gpx.ui.makeWay
 import dev.samuelq.gpx.ui.record.ActivityChip
 import dev.samuelq.gpx.ui.record.FollowLine
+import dev.samuelq.gpx.ui.record.FollowStartDialog
 import dev.samuelq.gpx.ui.record.RecordingOutcomes
 import dev.samuelq.gpx.ui.record.RecordingSheet
 import dev.samuelq.gpx.ui.record.RecordingViewModel
@@ -298,6 +299,29 @@ fun MapScreen(
     LocationRationale(requestContinue)
     LocationRationale(requestSharing)
     LocationRationale(showLocation)
+
+    // Asked once a track is picked with nothing recording; Wait, or leaving it, just keeps following.
+    var followPrompt by rememberSaveable { mutableStateOf<String?>(null) }
+    followPrompt?.let { name ->
+        FollowStartDialog(
+            name = name,
+            onStart = {
+                followPrompt = null
+                requestRecording()
+            },
+            onWait = {
+                followPrompt = null
+                say(resources.getString(R.string.follow_started_idle, name))
+            },
+        )
+    }
+    // "Start workout" picked in the library, which comes back to the map for the permission and the start.
+    val startRequested by viewModel.startRequested.collectAsStateWithLifecycle()
+    LaunchedEffect(startRequested) {
+        if (!startRequested) return@LaunchedEffect
+        viewModel.startHandled()
+        if (recorder.state.value !is RecordingState.Active) requestRecording()
+    }
     if (shareDialog && sharingSettings.available) {
         SharingDialog(
             state = sharingState,
@@ -393,16 +417,12 @@ fun MapScreen(
         viewModel.messages.collect { message ->
             when (message) {
                 is MapMessage.Say -> say(resources.getString(message.text))
-                is MapMessage.Following -> say(
-                    resources.getString(
-                        if (recorder.state.value is RecordingState.Active) {
-                            R.string.follow_started
-                        } else {
-                            R.string.follow_started_idle
-                        },
-                        message.name,
-                    ),
-                )
+                is MapMessage.Following ->
+                    if (recorder.state.value is RecordingState.Active) {
+                        say(resources.getString(R.string.follow_started, message.name))
+                    } else {
+                        followPrompt = message.name
+                    }
                 is MapMessage.Hidden -> offerUndo(
                     resources.getString(R.string.track_hidden, message.name),
                     onUndo = { viewModel.show(message.id) },

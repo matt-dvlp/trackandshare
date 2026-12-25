@@ -317,3 +317,10 @@ private fun CategoryColorDialog(
 }
 
 private fun argbHex(argb: Int): String = String.format(Locale.ROOT, "#%06X", argb and 0xFFFFFF)
+
+/** Opaque, from `#RRGGBB` or `RRGGBB`. */
+internal fun parseHex(text: String): Int? {
+    val digits = text.trim().removePrefix("#")
+    if (digits.length != 6) return null
+    return digits.toIntOrNull(16)?.let { it or 0xFF000000.toInt() }
+}

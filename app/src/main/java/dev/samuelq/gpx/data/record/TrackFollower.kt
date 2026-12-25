@@ -1,6 +1,8 @@
 package dev.samuelq.gpx.data.record
 
 import dev.samuelq.gpx.data.track.TrackRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Picks the saved track a recording is kept to. Its points are read once, here, so each fix of a
@@ -26,6 +28,22 @@ class TrackFollower(
     val isRecording: Boolean get() = controller.state.value is RecordingState.Active
 
     fun stop() = controller.stopFollowing()
+
+    private val _startRequested = MutableStateFlow(false)
+
+    /**
+     * "Start workout" was picked away from the map, which does the starting: the location
+     * permission is asked for there. In memory, so a restart doesn't begin a recording unasked.
+     */
+    val startRequested: StateFlow<Boolean> = _startRequested
+
+    fun requestStart() {
+        _startRequested.value = true
+    }
+
+    fun startHandled() {
+        _startRequested.value = false
+    }
 
     /** A deleted track can't be followed. */
     fun onDeleted(ids: List<Long>) {

@@ -303,12 +303,7 @@
     <string name="categories_explanation">A track\'s color is its category\'s. Tracks start off the map, unless their category is switched on here: then new ones start on it, and turning it on also shows the ones already there. Each track\'s own switch in the list can still turn it off or on. A recording is orange until you save it.</string>
     <string name="categories_color_for">Color for %1$s</string>
     <string name="categories_on_by_default_for">New %1$s tracks start on the map</string>
-    <string name="settings_track_colors">Track colors</string>
-    <string name="track_colors_close_to">Close to the %1$s track color</string>
-    <string name="track_colors_dark">Dark theme</string>
-    <string name="track_colors_explanation">Exported files use color names, not custom shades.</string>
     <string name="track_colors_hex">Hex</string>
-    <string name="track_colors_light">Light theme</string>
     <string name="track_colors_low_contrast">Hard to see on the map</string>
     <string name="track_colors_reset">Reset</string>
     <string name="settings_units">Units</string>
@@ -352,6 +347,10 @@
     <string name="track_stop_following">Stop following</string>
     <string name="follow_started">Following %1$s. You\'ll be warned if you leave it.</string>
     <string name="follow_started_idle">Following %1$s. The warnings start when you record.</string>
+    <string name="follow_dialog_title">Follow this track</string>
+    <string name="follow_dialog_body">%1$s will be followed. Start recording now, or wait and start later: you\'re warned if you leave it once you record.</string>
+    <string name="follow_dialog_start">Start workout</string>
+    <string name="follow_dialog_wait">Wait</string>
     <string name="follow_failed">Couldn\'t read that track to follow it</string>
     <string name="follow_line">Following %1$s</string>
     <string name="follow_line_on_track">Following %1$s  ·  on track</string>

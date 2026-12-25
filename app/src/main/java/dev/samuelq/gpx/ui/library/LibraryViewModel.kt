@@ -109,6 +109,11 @@ class LibraryViewModel(
         follower?.stop()
     }
 
+    /** The map starts the recording, once the screen is back on it. */
+    fun startWorkout() {
+        follower?.requestStart()
+    }
+
 
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
