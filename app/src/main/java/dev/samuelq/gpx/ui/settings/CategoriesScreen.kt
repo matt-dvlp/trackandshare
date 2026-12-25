@@ -73,6 +73,7 @@ import dev.samuelq.gpx.ui.theme.dynamicScheme
 import dev.samuelq.gpx.ui.theme.routePalette
 import dev.samuelq.gpx.ui.track.ColorDotSize
 import dev.samuelq.gpx.ui.track.ColorSwatches
+import dev.samuelq.gpx.ui.track.ExtraColorSwatches
 import java.util.Locale
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -276,6 +277,7 @@ private fun CategoryColorDialog(
                     colorIndex = null,
                     onPick = { slot -> hex = argbHex(palette[slot].toArgb()) },
                 )
+                ExtraColorSwatches(selected = argb, onPick = { hex = argbHex(it) })
                 OutlinedTextField(
                     value = hex,
                     onValueChange = { text -> hex = text.filter { it == '#' || it.isLetterOrDigit() }.take(7) },

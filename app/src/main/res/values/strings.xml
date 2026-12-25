@@ -46,6 +46,9 @@
     <string name="color_cyan">Cyan</string>
     <string name="color_green">Green</string>
     <string name="color_magenta">Magenta</string>
+    <string name="color_pink">Pink</string>
+    <string name="color_brown">Brown</string>
+    <string name="color_grey">Grey</string>
     <string name="color_red">Red</string>
     <string name="color_yellow">Yellow</string>
 
