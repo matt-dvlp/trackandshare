@@ -643,7 +643,11 @@ private fun rememberMapViewWithLifecycle(): MapView {
     DisposableEffect(mapView) { onDispose { mapView.onDestroy() } }
     LifecycleResumeEffect(mapView) {
         mapView.onResume()
-        onPauseOrDispose { mapView.onPause() }
+        mapView.map().resumeRedraws()
+        onPauseOrDispose {
+            mapView.map().pauseRedraws()
+            mapView.onPause()
+        }
     }
     return mapView
 }

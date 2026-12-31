@@ -5,12 +5,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import java.util.Collections
+import java.util.WeakHashMap
 import kotlin.math.hypot
 import kotlin.math.pow
 import org.oscim.core.Box
 import org.oscim.core.MapPosition
 import org.oscim.event.Event
 import org.oscim.event.MotionEvent
+import org.oscim.layers.tile.MapTile
+import org.oscim.layers.tile.vector.VectorTileLayer
+import org.oscim.layers.tile.vector.labeling.LabelLayer
 import org.oscim.layers.vector.VectorLayer
 import org.oscim.layers.vector.geometries.LineDrawable
 import org.oscim.layers.vector.geometries.Style
@@ -176,17 +181,70 @@ internal fun List<RouteOverlay>.toLines(styles: RouteStyles, focusedId: Long? = 
 }
 
 /**
+ * Maps whose view is paused. Nothing draws them then, and their layers must not ask for redraws:
+ * VTM's worker holds one finished result until a frame takes it, and asked again before that it
+ * resubmits itself without end, a whole core per layer (its own "FIXME: mTaskTodo == null?").
+ */
+private val pausedMaps: MutableSet<Map> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+
+/** A layer that redraws on one of those workers. */
+internal interface RedrawingLayer {
+    fun stopRedraws()
+
+    fun startRedraws()
+}
+
+/** Call before the view pauses. */
+internal fun Map.pauseRedraws() {
+    pausedMaps.add(this)
+    layers().filterIsInstance<RedrawingLayer>().forEach { it.stopRedraws() }
+}
+
+/** Call once the view has resumed. */
+internal fun Map.resumeRedraws() {
+    pausedMaps.remove(this)
+    layers().filterIsInstance<RedrawingLayer>().forEach { it.startRedraws() }
+}
+
+/**
  * A [VectorLayer] that keeps up with the camera. Layers attached around the start-up framing
  * often missed VTM's recompute and kept a whole-world pass (visibly, an unmasked outside), so
  * after any map event it re-checks until its last pass matches the current camera.
  */
-internal class OverlayLayer(private val owner: Map) : VectorLayer(owner) {
+internal class OverlayLayer(private val owner: Map) : VectorLayer(owner), RedrawingLayer {
     private val drawnFor = MapPosition()
     private val current = MapPosition()
 
     @Volatile private var drawnValid = false
 
     @Volatile private var checking = false
+
+    // Taken off the map: no frame will ever take its results.
+    private var removed = false
+
+    private val quiet get() = removed || owner in pausedMaps
+
+    override fun update() {
+        if (quiet) return
+        super.update()
+        // The frame takes the result, so a worker asked again before one can't stay busy.
+        owner.render()
+    }
+
+    override fun stopRedraws() {
+        // Ends a redraw loop that began just before the pause.
+        mWorker.cancel(false)
+    }
+
+    override fun startRedraws() {
+        drawnValid = false
+        update()
+    }
+
+    override fun onDetach() {
+        removed = true
+        super.onDetach()
+    }
 
     override fun processFeatures(t: Task, b: Box) {
         // VTM passes NaN while the view has no size; not a pass for any camera.
@@ -197,6 +255,7 @@ internal class OverlayLayer(private val owner: Map) : VectorLayer(owner) {
     }
 
     override fun onMapEvent(e: org.oscim.event.Event, pos: MapPosition) {
+        if (quiet) return
         super.onMapEvent(e, pos)
         if (!checking) {
             checking = true
@@ -205,6 +264,10 @@ internal class OverlayLayer(private val owner: Map) : VectorLayer(owner) {
     }
 
     private fun check() {
+        if (quiet) {
+            checking = false
+            return
+        }
         owner.viewport().getMapPosition(current)
         val behind = synchronized(drawnFor) {
             !drawnValid || current.x != drawnFor.x || current.y != drawnFor.y || current.scale != drawnFor.scale ||
@@ -216,6 +279,35 @@ internal class OverlayLayer(private val owner: Map) : VectorLayer(owner) {
         } else {
             checking = false
         }
+    }
+}
+
+/** VTM's labels, which redraw on the same kind of worker and so are held back the same way. */
+internal class QuietLabelLayer(private val owner: Map, tiles: VectorTileLayer) : LabelLayer(owner, tiles), RedrawingLayer {
+    // Also still told of loaded tiles after it has left the map.
+    private var removed = false
+
+    private val quiet get() = removed || owner in pausedMaps
+
+    override fun update() {
+        if (!quiet) super.update()
+    }
+
+    override fun onMapEvent(event: org.oscim.event.Event, mapPosition: MapPosition) {
+        if (!quiet) super.onMapEvent(event, mapPosition)
+    }
+
+    override fun onTileManagerEvent(e: org.oscim.event.Event, tile: MapTile) {
+        if (!quiet) super.onTileManagerEvent(e, tile)
+    }
+
+    override fun stopRedraws() = clearLabels()
+
+    override fun startRedraws() = update()
+
+    override fun onDetach() {
+        removed = true
+        super.onDetach()
     }
 }
 

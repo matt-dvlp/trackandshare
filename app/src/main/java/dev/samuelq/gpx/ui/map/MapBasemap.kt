@@ -115,7 +115,7 @@ internal suspend fun Map.attachBasemap(
     }
     // Full zoom range: LabelLayer copies the viewport's limits at construction, throws if they're
     // narrower than its own, and places no labels outside them.
-    val labels = viewport().withFullZoomRange { LabelLayer(this, tiles) }
+    val labels = viewport().withFullZoomRange { QuietLabelLayer(this, tiles) }
     // Covers what overhangs the clipped source, like half a road's width at the edge.
     val mask = OverlayLayer(this)
     layers().add(tiles, LayerGroup.Tiles.ordinal)
