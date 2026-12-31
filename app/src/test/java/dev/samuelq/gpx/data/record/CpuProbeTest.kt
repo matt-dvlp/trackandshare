@@ -96,6 +96,46 @@ class CpuProbeTest {
     }
 
     @Test
+    fun `thread names are shortened as Android does it`() {
+        assertEquals("VtmAsyncExecuto", CpuProbe.kernelName("VtmAsyncExecutor"))
+        assertEquals("ps://host.local", CpuProbe.kernelName("OkHttp https://host.local"))
+    }
+
+    @Test
+    fun `a busy group of threads is reported with what it was running`() {
+        var clock = 0L
+        var ticks = 0L
+        val file = File.createTempFile("cpu", ".txt").apply { delete() }
+        file.deleteOnExit()
+        val probe = CpuProbe(
+            file = file,
+            ticksPerSecond = 100,
+            readProcess = { stat(1, "app", ticks, 0) },
+            readThreads = { mapOf(2 to stat(2, "VtmAsyncExecuto", ticks, 0)) },
+            pid = 1,
+            wallClock = { 0L },
+            elapsed = { clock },
+            header = { listOf("Build 7") },
+            stacks = { listOf("VtmAsyncExecutor" to listOf("at Worker.run"), "main" to listOf("at Looper.loop")) },
+        )
+        probe.start("RECORDING, screen on")
+        clock = 1_000
+        probe.sample("RECORDING, screen off", points = 1)
+        // A core for the rest of the window.
+        clock = 30_000
+        ticks = 3_000
+        probe.sample("RECORDING, screen off", points = 2)
+
+        val report = file.readText()
+        assertContains(report, "Build 7")
+        assertContains(report, "VtmAsyncExecuto 100% of one core, RECORDING, screen off")
+        assertContains(report, "at Worker.run")
+        assertTrue(!report.contains("at Looper.loop"))
+        assertContains(report, "Phase changes")
+        assertEquals("RECORDING, screen off", probe.lastPhase)
+    }
+
+    @Test
     fun `nothing is written before a recording starts`() {
         val file = File.createTempFile("cpu", ".txt").apply { delete() }
         val probe = CpuProbe(file, 100, { null }, { emptyMap() }, pid = 1, elapsed = { 0L })

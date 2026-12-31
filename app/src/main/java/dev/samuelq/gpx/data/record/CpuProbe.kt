@@ -19,6 +19,10 @@ internal class CpuProbe(
     private val pid: Int,
     private val wallClock: () -> Long = System::currentTimeMillis,
     private val elapsed: () -> Long,
+    /** Lines about the build, the phone and the settings, read afresh for each report. */
+    private val header: () -> List<String> = { emptyList() },
+    /** Each Java thread's name and stack, taken only when a group of threads is busy. */
+    private val stacks: () -> List<Pair<String, List<String>>> = { emptyList() },
 ) {
     private class Seen(val name: String, val ticks: Long)
 
@@ -34,6 +38,16 @@ internal class CpuProbe(
     private var startWall = 0L
     private var running = false
 
+    private val changes = ArrayDeque<String>()
+    private val busy = ArrayList<String>()
+    private val capturedAt = HashMap<String, Long>()
+    private var windowStart = 0L
+    private var windowTicks = emptyMap<String, Long>()
+
+    /** The phase of the newest sample: the caller samples at once when it changes. */
+    var lastPhase = ""
+        private set
+
     /** Zero point: later figures are what the recording itself used. */
     fun start(phase: String) {
         // A continued or resumed leg starts a new report; the last one stays beside it.
@@ -42,6 +56,11 @@ internal class CpuProbe(
         samples.clear()
         baseline.clear()
         seen.clear()
+        changes.clear()
+        busy.clear()
+        capturedAt.clear()
+        windowStart = 0L
+        windowTicks = emptyMap()
         startedAt = elapsed()
         startWall = wallClock()
         val process = readProcess()?.let { parseStat(it) }
@@ -52,6 +71,7 @@ internal class CpuProbe(
             parseStat(line)?.let { baseline[tid] = it.user + it.system }
         }
         running = true
+        note(phase)
         samples += Sample(0L, 0L, phase)
         file.writeText(report(0, finished = false))
     }
@@ -69,7 +89,47 @@ internal class CpuProbe(
         }
         userTicks = process.user
         systemTicks = process.system
+        watch(now)
+        if (phase != lastPhase) note(phase)
         file.writeText(report(points, finished = false))
+    }
+
+    private fun note(phase: String) {
+        lastPhase = phase
+        changes.addLast("${clockTime(wallClock())} $phase")
+        if (changes.size > MAX_CHANGES) changes.removeFirst()
+    }
+
+    /**
+     * Keeps what a busy group of threads was running: the CPU figures alone don't say why. Judged over
+     * a window, as samples come closer together when the phase changes.
+     */
+    private fun watch(now: Long) {
+        val millis = now - windowStart
+        if (millis < WINDOW_MILLIS) return
+        val totals = seen.values.groupBy { group(it.name) }.mapValues { (_, list) -> list.sumOf { it.ticks } }
+        totals.forEach { (name, ticks) ->
+            val share = (ticks - (windowTicks[name] ?: 0L)) / ticksPerSecond.toDouble() / (millis / 1000.0)
+            if (share < BUSY_SHARE || busy.size >= MAX_CAPTURES) return@forEach
+            if (capturedAt[name]?.let { now - it < RECAPTURE_MILLIS } == true) return@forEach
+            capturedAt[name] = now
+            busy += capture(name, Math.round(share * 100))
+        }
+        windowStart = now
+        windowTicks = totals
+    }
+
+    private fun capture(name: String, percent: Long): String {
+        val out = StringBuilder("  ${clockTime(wallClock())} $name $percent% of one core, $lastPhase")
+        val matching = stacks().filter { group(kernelName(it.first)) == name }
+            .map { it.second.take(MAX_FRAMES) }
+            .groupingBy { it }.eachCount()
+        if (matching.isEmpty()) out.append("\n    (no Java stack: a native thread)")
+        matching.entries.sortedByDescending { it.value }.take(MAX_STACKS).forEach { (frames, count) ->
+            out.append("\n    $count thread(s):")
+            frames.forEach { out.append("\n      $it") }
+        }
+        return out.toString()
     }
 
     fun finish(phase: String, points: Int) {
@@ -87,11 +147,18 @@ internal class CpuProbe(
         out.appendLine("Track & Share CPU report (${if (finished) "recording ended" else "recording still running"})")
         out.appendLine("Started ${stamp(startWall)}")
         out.appendLine("Running ${duration(wallSeconds)}, $points points logged")
+        header().forEach { out.appendLine(it) }
         out.appendLine(
             "Process CPU ${duration(cpuSeconds)} = ${percent(cpuSeconds, wallSeconds)} of one core " +
                 "(0% to 100% is one core, 800% is all eight)",
         )
         out.appendLine()
+
+        if (busy.isNotEmpty()) {
+            out.appendLine("Busy threads (over ${Math.round(BUSY_SHARE * 100)}% of one core), with what they were running:")
+            busy.forEach { out.appendLine(it) }
+            out.appendLine()
+        }
 
         out.appendLine("By phase (CPU as % of one core, wall time):")
         phases().forEach { (phase, p) ->
@@ -129,6 +196,9 @@ internal class CpuProbe(
                 "threads that ended before being seen",
         )
         out.appendLine()
+        out.appendLine("Phase changes (newest last):")
+        changes.forEach { out.appendLine("  $it") }
+        out.appendLine()
         out.appendLine(
             "User ${duration((userTicks) / ticksPerSecond.toDouble())} / system " +
                 "${duration(systemTicks / ticksPerSecond.toDouble())} (whole process since it started)",
@@ -164,6 +234,16 @@ internal class CpuProbe(
         private const val BUCKET_MINUTES = 10
         private const val BUCKET_MILLIS = BUCKET_MINUTES * 60_000L
         private const val MAX_THREADS = 12
+        private const val MAX_CHANGES = 100
+
+        /** Just under the sampling interval, so each regular sample closes a window. */
+        private const val WINDOW_MILLIS = 25_000L
+        private const val BUSY_SHARE = 0.25
+        private const val MAX_CAPTURES = 6
+        private const val RECAPTURE_MILLIS = 10 * 60_000L
+        private const val MAX_STACKS = 3
+        private const val MAX_FRAMES = 14
+        private const val COMM_LENGTH = 15
 
         /** Between samples; the files read are a few dozen small lines. */
         const val INTERVAL_MILLIS = 30_000L
@@ -174,7 +254,7 @@ internal class CpuProbe(
         fun previousFile(file: File) = File(file.path + ".prev")
 
         /** For the running service. */
-        fun create(context: Context, elapsed: () -> Long): CpuProbe {
+        fun create(context: Context, elapsed: () -> Long, header: () -> List<String>): CpuProbe {
             val pid = android.os.Process.myPid()
             val ticks = Os.sysconf(OsConstants._SC_CLK_TCK).toInt().takeIf { it > 0 } ?: 100
             return CpuProbe(
@@ -189,6 +269,10 @@ internal class CpuProbe(
                 },
                 pid = pid,
                 elapsed = elapsed,
+                header = header,
+                stacks = {
+                    Thread.getAllStackTraces().map { (thread, frames) -> thread.name to frames.map { "at $it" } }
+                },
             )
         }
 
@@ -219,6 +303,10 @@ internal class CpuProbe(
         private const val UTIME = 14
         private const val STIME = 15
 
+        /** The kernel keeps 15 characters of a thread's name; Android keeps the last ones if it has a dot. */
+        fun kernelName(name: String) =
+            if ('.' in name && '@' !in name) name.takeLast(COMM_LENGTH) else name.take(COMM_LENGTH)
+
         /** Pool workers differ only by a number. */
         fun group(name: String) = name.replace(Regex("[-_ #]?\\d+$"), "")
 
@@ -236,6 +324,9 @@ internal class CpuProbe(
                 else -> "$s s"
             }
         }
+
+        private fun clockTime(millis: Long): String =
+            java.text.SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(java.util.Date(millis))
 
         private fun stamp(millis: Long): String =
             java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(java.util.Date(millis))

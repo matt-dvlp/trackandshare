@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import dev.samuelq.gpx.data.record.CpuTimers
 import java.util.Collections
 import java.util.WeakHashMap
 import kotlin.math.hypot
@@ -197,12 +198,16 @@ internal interface RedrawingLayer {
 /** Call before the view pauses. */
 internal fun Map.pauseRedraws() {
     pausedMaps.add(this)
+    CpuTimers.mapShown = false
+    CpuTimers.count("map.pause")
     layers().filterIsInstance<RedrawingLayer>().forEach { it.stopRedraws() }
 }
 
 /** Call once the view has resumed. */
 internal fun Map.resumeRedraws() {
     pausedMaps.remove(this)
+    CpuTimers.mapShown = true
+    CpuTimers.count("map.resume")
     layers().filterIsInstance<RedrawingLayer>().forEach { it.startRedraws() }
 }
 
@@ -225,7 +230,11 @@ internal class OverlayLayer(private val owner: Map) : VectorLayer(owner), Redraw
     private val quiet get() = removed || owner in pausedMaps
 
     override fun update() {
-        if (quiet) return
+        if (quiet) {
+            CpuTimers.count("map.redraw.held")
+            return
+        }
+        CpuTimers.count("map.redraw")
         super.update()
         // The frame takes the result, so a worker asked again before one can't stay busy.
         owner.render()
@@ -249,7 +258,7 @@ internal class OverlayLayer(private val owner: Map) : VectorLayer(owner), Redraw
     override fun processFeatures(t: Task, b: Box) {
         // VTM passes NaN while the view has no size; not a pass for any camera.
         if (b.xmin.isNaN()) return
-        super.processFeatures(t, b)
+        CpuTimers.time("map.draw") { super.processFeatures(t, b) }
         synchronized(drawnFor) { drawnFor.copy(t.position) }
         drawnValid = true
     }

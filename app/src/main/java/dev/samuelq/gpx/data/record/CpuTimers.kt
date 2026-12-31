@@ -18,6 +18,12 @@ internal object CpuTimers {
 
     private val totals = ConcurrentHashMap<String, Total>()
 
+    /** Whether a map view is resumed, for the report's phases; kept by the map layers. */
+    @Volatile var mapShown = false
+
+    /** For things only worth knowing how often they happen. */
+    fun count(label: String) = add(label, 0L)
+
     fun add(label: String, nanos: Long) {
         val total = totals.getOrPut(label) { Total() }
         total.nanos.add(nanos)

@@ -2,12 +2,17 @@ package dev.samuelq.gpx.data.record
 
 import android.app.Service
 import android.content.Intent
+import android.os.BatteryManager
+import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.StringRes
 import dev.samuelq.gpx.GpxApplication
+import dev.samuelq.gpx.BuildConfig
 import dev.samuelq.gpx.R
+import dev.samuelq.gpx.data.share.SharingPhase
 import dev.samuelq.gpx.core.analysis.OffTrackEvent
 import dev.samuelq.gpx.core.analysis.OffTrackMonitor
 import dev.samuelq.gpx.core.analysis.TrackAnalyzer
@@ -392,6 +397,8 @@ class RecordingService : Service() {
                 delay(TICK_INTERVAL_MILLIS)
                 CpuTimers.time("ticker.publish") { publish() }
                 adjustGpsRate()
+                // At once on a change, so each phase gets its own CPU and its time in the report.
+                cpuProbe?.let { if (probePhase() != it.lastPhase) it.sample(probePhase(), probePoints()) }
                 // Tries again what a failed partial send left, once its pause is over.
                 if (++ticks % PARTIAL_RETRY_TICKS == 0) container.partialSender.retry()
             }
@@ -413,7 +420,7 @@ class RecordingService : Service() {
 
     /** Reads this process's CPU use now and then, for the report in Settings. */
     private fun startCpuProbe() {
-        val probe = CpuProbe.create(this, SystemClock::elapsedRealtime).also { cpuProbe = it }
+        val probe = CpuProbe.create(this, SystemClock::elapsedRealtime, ::probeHeader).also { cpuProbe = it }
         probe.start(probePhase())
         cpuSampler?.cancel()
         cpuSampler = scope.launch {
@@ -431,7 +438,34 @@ class RecordingService : Service() {
         cpuProbe = null
     }
 
-    private fun probePhase() = session?.state()?.status?.name ?: "STARTING"
+    private fun probePhase(): String {
+        val status = session?.state()?.status?.name ?: "STARTING"
+        val screen = if (getSystemService(PowerManager::class.java).isInteractive) "on" else "off"
+        val map = if (CpuTimers.mapShown) "shown" else "hidden"
+        return "$status, screen $screen, map $map"
+    }
+
+    private fun probeHeader(): List<String> {
+        val sharing = container.sharingSettings.settings.value
+        val battery = getSystemService(BatteryManager::class.java)
+            .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        fun yes(on: Boolean) = if (on) "yes" else "no"
+        return listOf(
+            "Build ${BuildConfig.VERSION_CODE} ${BuildConfig.GIT_HASH} on ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, " +
+                "${Runtime.getRuntime().availableProcessors()} cores",
+            "Live sharing ${sharingWord()} (set up: ${yes(sharing.liveEnabled)}), " +
+                "upload ${yes(sharing.uploadEnabled)}, partial workout ${yes(sharing.partialWorkout)}",
+            "Following a track ${yes(controller.followed.value != null)}, GPS every ${gpsIntervalMillis / 1000} s, " +
+                "battery $battery%",
+        )
+    }
+
+    private fun sharingWord() = when (container.sharingController.state.value.phase) {
+        SharingPhase.Off -> "off"
+        SharingPhase.Indefinite -> "on until stopped"
+        is SharingPhase.WithWorkout -> "on with the workout"
+        is SharingPhase.Until -> "on until a set time"
+    }
 
     private fun probePoints() = session?.pointCount ?: 0
 
