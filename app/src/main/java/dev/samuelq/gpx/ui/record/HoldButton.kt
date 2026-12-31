@@ -103,5 +103,5 @@ internal fun HoldButton(
     }
 }
 
-private const val HOLD_MILLIS = 2_000
+private const val HOLD_MILLIS = 1_000
 private const val FILL_ALPHA = 0.35f
